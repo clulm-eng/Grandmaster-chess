@@ -3937,7 +3937,10 @@ if ("serviceWorker" in navigator) {
     unlockedSpecialTagsEl.innerHTML = '';
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
     const earned = ELO_BADGES.filter(b => peakElo >= b.minElo);
-    const allBadges = [{ tag: 'PLAYER', color: '#38bdf8', icon: '♟', minElo: 0 }, ...earned];
+    const ownerGranted = (myProfile.grantedTags || [])
+      .filter(gt => gt && gt.tag && !ELO_BADGES.some(b => b.tag === gt.tag))
+      .map(gt => ({ tag: gt.tag, color: gt.color || '#ffd700', icon: '🏅', minElo: 0 }));
+    const allBadges = [{ tag: 'PLAYER', color: '#38bdf8', icon: '♟', minElo: 0 }, ...earned, ...ownerGranted];
     const currentAllowed = allBadges.find(b => b.tag === myProfile.tag);
     if (!currentAllowed) {
       myProfile.tag = 'PLAYER';
