@@ -4955,12 +4955,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       btn.addEventListener('click', () => {
         if (item.id === 'galaxy' && !hasGalaxyAccess) { if(status)status.textContent='Galaxy pieces can only be granted by the Owner.'; return; }
         if (item.ownerOnly && !eligible) { if(status)status.textContent='Only the Owner can grant '+item.name+' pieces.'; return; }
-        if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
+        if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); if (activeAccountUsername) publishMyLiveProfile(true); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
         const currentPeakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
         if (currentPeakElo < item.price) { if(status)status.textContent='Reach '+item.price+' Elo to unlock '+item.name+'. Your Elo will not be spent.'; return; }
         myProfile.ownedPieceStyles.push(item.id);
         myProfile.pieceStyle=item.id;
         savePlayerProfile();
+        if (activeAccountUsername) publishMyLiveProfile(true);
         renderBoard();
         renderPieceShop();
         if(status)status.textContent=item.name+' unlocked and equipped! No Elo was spent.';
