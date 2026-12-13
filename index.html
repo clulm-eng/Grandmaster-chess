@@ -7055,7 +7055,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <!-- Release notes popup: version is bumped with each website update. -->
 <div id="gm-update-notice" class="hidden" role="dialog" aria-modal="true" aria-labelledby="gm-update-title"
   style="position:fixed;inset:0;z-index:25000;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:18px;">
-  <div style="width:min(440px,100%);background:#262421;border:1px solid #629924;border-radius:16px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.6);color:#f0f0f0;">
+  <div style="width:min(440px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:#262421;border:1px solid #629924;border-radius:16px;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));box-shadow:0 18px 60px rgba(0,0,0,.6);color:#f0f0f0;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
       <h2 id="gm-update-title" style="font-size:20px;color:#a3e635;">What's New</h2>
       <span style="font-size:11px;color:#aaa;">GAME UPDATE</span>
@@ -7071,12 +7071,12 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Move-quality grades now appear live on the destination square after every move, with the full label visible during play (no Game Review needed).</li>
       <li>Fixed equipped owner skins being reset during startup, restored the equipped skin from Supabase after owner sign-in, and added real styled chess-piece previews to the cosmetic shop.</li>
     </ul>
-    <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
+    <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-piece-skin-startup-and-preview-fix-9';
+  const version = '2026-12-13-update-popup-scroll-close-fix-10';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
