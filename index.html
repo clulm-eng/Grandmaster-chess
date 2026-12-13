@@ -4195,8 +4195,21 @@ if ("serviceWorker" in navigator) {
   if (profileColorInput) profileColorInput.addEventListener('input', updateProfilePreview);
 
   if (saveProfileBtn) {
-    saveProfileBtn.addEventListener('click', () => {
+    saveProfileBtn.addEventListener('click', async () => {
       const cleanUsername = (profileUsernameInput.value || 'player').trim().replace(/^@+/, '').slice(0, 18) || 'player';
+      if (cleanUsername.length < 3 || !/^[A-Za-z0-9_]+$/.test(cleanUsername)) {
+        statusBanner.textContent = 'Username must be 3–18 characters and use only letters, numbers, or underscores.';
+        return;
+      }
+      saveProfileBtn.disabled = true;
+      try {
+        await claimGlobalUsername(cleanUsername);
+      } catch (claimError) {
+        statusBanner.textContent = claimError.message;
+        saveProfileBtn.disabled = false;
+        return;
+      }
+      saveProfileBtn.disabled = false;
       const cleanName = (profileNameInput.value || 'You').trim().slice(0, 18) || 'You';
       const selectedTag = (profileTagInput.value || 'PLAYER').trim().toUpperCase();
       const selectedBadge = selectedTag === 'PLAYER'
@@ -4356,13 +4369,28 @@ if ("serviceWorker" in navigator) {
     updateAccountUI();
   }
 
+  async function claimGlobalUsername(username, identityOverride = null) {
+    const client = window.gmSupabase;
+    if (!client) throw new Error('Username protection is loading. Please try again in a moment.');
+    const identity = identityOverride || (activeAccountUsername
+      ? 'account:' + normalizeAccountKey(activeAccountUsername)
+      : MY_PLAYER_UID);
+    const { data, error } = await client.rpc('claim_grandmaster_username', {
+      p_username: username,
+      p_player_uid: identity
+    });
+    if (error) throw new Error(error.message || 'Could not reserve that username.');
+    if (data !== true) throw new Error('Could not reserve that username. Please try another.');
+    return true;
+  }
+
   async function handleAccountAuthSubmit() {
     const rawUser = (authUsernameInput ? authUsernameInput.value : '').trim().replace(/^@+/, '');
     const rawPass = (authPasswordInput ? authPasswordInput.value : '');
     const key = normalizeAccountKey(rawUser);
 
-    if (!key || key.length < 2) {
-      if (authFeedback) authFeedback.textContent = 'Please enter a username (at least 2 characters).';
+    if (!key || key.length < 3 || rawUser.length > 18 || !/^[A-Za-z0-9_]+$/.test(rawUser)) {
+      if (authFeedback) authFeedback.textContent = 'Username must be 3–18 characters and use only letters, numbers, or underscores.';
       return;
     }
     if (!rawPass || rawPass.length < 4) {
@@ -4377,6 +4405,12 @@ if ("serviceWorker" in navigator) {
     if (authMode === 'register') {
       if (db[key]) {
         if (authFeedback) authFeedback.textContent = 'Username already exists! Switch to Sign In or pick another username.';
+        return;
+      }
+      try {
+        await claimGlobalUsername(rawUser, 'account:' + key);
+      } catch (claimError) {
+        if (authFeedback) authFeedback.textContent = claimError.message;
         return;
       }
       const displayName = (authDisplaynameInput ? authDisplaynameInput.value : '').trim().slice(0, 18) || rawUser;
@@ -4410,6 +4444,12 @@ if ("serviceWorker" in navigator) {
       const passwordOk = await verifyAccountPassword(record, rawPass);
       if (!passwordOk) {
         if (authFeedback) authFeedback.textContent = 'Incorrect password. Please try again.';
+        return;
+      }
+      try {
+        await claimGlobalUsername(record.username, 'account:' + key);
+      } catch (claimError) {
+        if (authFeedback) authFeedback.textContent = claimError.message;
         return;
       }
       persistActiveSession(record.username, record);
