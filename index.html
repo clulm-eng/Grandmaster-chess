@@ -1097,6 +1097,50 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .bot-elo-heading strong { color:var(--text-main); font-size:14px; font-variant-numeric:tabular-nums; }
 #bot-elo-slider { width:100%; min-height:24px; accent-color:var(--accent); cursor:pointer; }
 .bot-elo-scale { display:flex; justify-content:space-between; color:var(--text-muted); font-size:10px; }
+
+/* LAYOUT SAFETY: prevent panels, controls, and long text from colliding */
+*, *::before, *::after { min-width: 0; }
+img, svg, video, canvas { max-width: 100%; }
+.app-container { width: min(100%, 1380px); min-width: 0; align-items: flex-start; }
+.app-container > * { min-width: 0; max-width: 100%; }
+.board-column { flex: 0 1 520px; width: min(520px, 100%); min-width: 0; }
+.board-column .player-bar { width: 100%; max-width: 100%; }
+.board-wrapper { width: min(520px, 100%); height: auto; aspect-ratio: 1 / 1; }
+.sidebar, .leaderboard-sidebar { min-width: 0; max-width: 100%; overflow: hidden; }
+.sidebar > *, .leaderboard-sidebar > *, .owner-modal > *, .review-modal > * { min-width: 0; max-width: 100%; }
+.sidebar-tabs { display: flex; flex-wrap: wrap; align-items: stretch; }
+.sidebar-tab-btn { flex: 1 1 78px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.controls-grid > *, .mod-grid > *, .acc-cards > * { min-width: 0; }
+button, select, input, textarea { max-width: 100%; overflow-wrap: anywhere; }
+button { white-space: normal; }
+.qol-bar, .chat-input-row, .chat-quick-row, .review-nav, .owner-modal-header, .live-return-banner, .move-toast { min-width: 0; flex-wrap: wrap; }
+.qol-bar > *, .chat-input-row > *, .chat-quick-row > *, .review-nav > *, .move-toast > * { min-width: 0; }
+.player-info, .lb-user-info, .lb-name-line { min-width: 0; overflow-wrap: anywhere; }
+.player-name, .lb-name, .chat-msg, .status-banner, #gm-moderation-status, #gm-elo-status, #gm-friend-status { overflow-wrap: anywhere; word-break: break-word; }
+.history-container, .chat-panel, .chat-messages, .owner-modal, .review-modal { min-width: 0; }
+table { max-width: 100%; }
+@media (max-width: 920px) {
+  body { width: 100%; }
+  .app-container { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .board-column, .sidebar, .leaderboard-sidebar { width: 100%; max-width: 100%; flex: 0 1 auto; }
+  .board-column { align-self: center; }
+  .board-wrapper { width: min(520px, 100%); }
+}
+@media (max-width: 600px) {
+  .app-container { padding: 8px; }
+  .sidebar, .leaderboard-sidebar { padding: 10px; }
+  .player-bar { max-width: 100%; }
+  .clock { min-width: 62px; padding: 5px 7px; font-size: 16px; }
+  .avatar { width: 30px; height: 30px; }
+  .controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mod-grid, .acc-cards { grid-template-columns: minmax(0, 1fr); }
+  .move-table { table-layout: fixed; }
+  .move-table td { padding: 5px 4px; overflow-wrap: anywhere; }
+  .modal-backdrop { align-items: flex-start; overflow-y: auto; }
+  .owner-modal, .review-modal { width: 100%; max-width: 100%; max-height: calc(100dvh - 32px); }
+}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
