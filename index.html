@@ -1434,7 +1434,8 @@ table { max-width: 100%; }
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(console.error);
+    window.gmServiceWorkerReady = navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => { console.error("Service worker registration failed:", error); return null; });
   });
 }
 </script>
@@ -7365,6 +7366,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+       <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
        <li><strong>Your cosmetics stay yours:</strong> in online matches, your pieces show your equipped skin and your opponent's pieces show theirs.</li>
@@ -7376,7 +7378,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-profile-picture-upload-15';
+  const version = '2026-12-13-auto-update-checker-16';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
@@ -7404,6 +7406,63 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
   } else {
     initialize();
   }
+})();
+</script>
+
+
+<!-- Update prompt: install a newer app version only when the player chooses Update. -->
+<div id="gm-app-update" role="status" aria-live="polite" style="display:none;position:fixed;top:max(58px,calc(env(safe-area-inset-top) + 52px));left:50%;transform:translateX(-50%);z-index:26000;width:min(420px,calc(100vw - 24px));padding:12px;background:#202b18;border:1px solid #8ce02c;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.55);color:#fff;align-items:center;justify-content:space-between;gap:10px;">
+  <div style="min-width:0;"><strong style="display:block;font-size:13px;">Update ready</strong><span style="display:block;font-size:11px;color:#d1d5db;">A newer version of Grandmaster Chess is available.</span></div>
+  <button type="button" id="gm-app-update-button" class="primary" style="flex:0 0 auto;white-space:nowrap;">Update</button>
+</div>
+<script>
+(function setupGrandmasterAppUpdateChecker() {
+  if (!('serviceWorker' in navigator)) return;
+  const banner = document.getElementById('gm-app-update');
+  const button = document.getElementById('gm-app-update-button');
+  if (!banner || !button) return;
+  let updateRequested = false;
+  let registrationRef = null;
+  function showUpdate() { banner.style.display = 'flex'; }
+  function watchInstalling(worker) {
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+    });
+  }
+  async function checkForUpdate() {
+    try {
+      const registration = registrationRef || await window.gmServiceWorkerReady;
+      if (!registration) return;
+      registrationRef = registration;
+      if (registration.waiting && navigator.serviceWorker.controller) showUpdate();
+      if (registration.installing) watchInstalling(registration.installing);
+      await registration.update();
+      if (registration.waiting && navigator.serviceWorker.controller) showUpdate();
+    } catch (error) {
+      console.warn('Update check could not complete:', error);
+    }
+  }
+  button.addEventListener('click', () => {
+    const waiting = registrationRef && registrationRef.waiting;
+    if (!waiting) { button.textContent = 'Checking…'; checkForUpdate(); return; }
+    updateRequested = true;
+    button.disabled = true;
+    button.textContent = 'Updating…';
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updateRequested) return;
+    window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    checkForUpdate();
+    window.setInterval(checkForUpdate, 60000);
+  }, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate();
+  });
+  window.addEventListener('focus', checkForUpdate);
 })();
 </script>
 
