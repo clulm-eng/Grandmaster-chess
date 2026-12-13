@@ -4574,9 +4574,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (filters[style]) pieceDiv.style.filter = filters[style];
       if (style === 'galaxy') {
         pieceDiv.style.position='relative';
+        pieceDiv.style.filter='saturate(3.2) hue-rotate(245deg) brightness(1.28) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #a855f7) drop-shadow(0 0 15px #6366f1) drop-shadow(0 0 22px #ec4899)';
         const stars=document.createElement('div');
         stars.setAttribute('aria-hidden','true');
-        stars.style.cssText='position:absolute;inset:15% 25%;pointer-events:none;overflow:hidden;opacity:.98;mix-blend-mode:screen;background-image:radial-gradient(circle at 28% 30%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 70% 42%,#f5d0fe 0 1.2px,transparent 2px),radial-gradient(circle at 45% 68%,#bfdbfe 0 1px,transparent 1.8px),radial-gradient(circle at 78% 76%,#fff 0 .8px,transparent 1.6px),radial-gradient(circle at 18% 82%,#e9d5ff 0 1px,transparent 1.8px);filter:drop-shadow(0 0 2px #fff);';
+        stars.style.cssText='position:absolute;z-index:3;inset:7%;pointer-events:none;border-radius:35%;opacity:1;mix-blend-mode:screen;background-color:rgba(80,35,180,.13);background-image:radial-gradient(circle at 18% 20%,#fff 0 1.7px,transparent 2.8px),radial-gradient(circle at 72% 18%,#f5d0fe 0 1.6px,transparent 2.8px),radial-gradient(circle at 48% 42%,#bfdbfe 0 1.5px,transparent 2.7px),radial-gradient(circle at 82% 67%,#fff 0 1.5px,transparent 2.8px),radial-gradient(circle at 23% 78%,#e9d5ff 0 1.7px,transparent 2.8px),radial-gradient(ellipse at 50% 50%,rgba(147,51,234,.35),rgba(30,64,175,.12) 55%,transparent 80%);filter:drop-shadow(0 0 3px #fff);';
         pieceDiv.appendChild(stars);
       }
     } catch(err) { console.warn('Piece cosmetic could not be applied:',err); }
@@ -5838,19 +5839,32 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!client) return;
     clearInterval(restorePieceStyleTimer);
     try {
-      let profileQuery = client.from('grandmaster_public_profiles').select('piece_style');
+      const profileUsername = String(activeAccountUsername || myProfile.username || '').trim();
+      let data = null;
+      let error = null;
       let matchedBy = '';
-      const { data: authResult } = await client.auth.getUser();
-      if (authResult && authResult.user && authResult.user.id) {
-        profileQuery = profileQuery.eq('user_id', authResult.user.id);
-        matchedBy = 'authenticated user';
-      } else {
-        const profileUsername = String(activeAccountUsername || myProfile.username || '').trim();
-        if (!profileUsername || profileUsername.toLowerCase() === 'player') return;
-        profileQuery = profileQuery.ilike('username', profileUsername);
-        matchedBy = 'active username';
+      // Prefer the actual chess username. A valid Supabase session can belong
+      // to a different email/account than the currently selected chess profile.
+      if (profileUsername && profileUsername.toLowerCase() !== 'player') {
+        const byName = await client.from('grandmaster_public_profiles')
+          .select('piece_style').ilike('username', profileUsername).maybeSingle();
+        data = byName.data;
+        error = byName.error;
+        matchedBy = 'chess username';
       }
-      const { data, error } = await profileQuery.maybeSingle();
+      if (!data || !data.piece_style) {
+        const { data: authResult, error: authError } = await client.auth.getUser();
+        if (authError) throw authError;
+        if (authResult && authResult.user && authResult.user.id) {
+          const byUser = await client.from('grandmaster_public_profiles')
+            .select('piece_style').eq('user_id', authResult.user.id).maybeSingle();
+          if (byUser.error) throw byUser.error;
+          if (byUser.data && byUser.data.piece_style) {
+            data = byUser.data;
+            matchedBy = 'authenticated user';
+          }
+        }
+      }
       if (error) throw error;
       const cloudStyle = String(data && data.piece_style || '').toLowerCase();
       if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) return;
