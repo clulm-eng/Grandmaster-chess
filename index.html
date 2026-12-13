@@ -4848,7 +4848,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     pill.style.background = analysis.cls.color;
-    pill.textContent = `${analysis.cls.symbol} ${analysis.cls.label.toUpperCase()}`;
+    pill.textContent = analysis.cls.symbol;
     txt.style.color = '#f0f0f0';
     txt.textContent = analysis.comment;
     best.textContent = (analysis.cls.key === 'inaccuracy' || analysis.cls.key === 'mistake' || analysis.cls.key === 'blunder')
@@ -6165,7 +6165,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       lastMove = ev ? ev.move : null;
       lastClassification = ev || null;
       document.getElementById('rev-coach-comment').innerHTML = ev
-        ? `<span class="class-pill" style="background:${ev.cls.color}; margin-right:6px;">${ev.cls.symbol} ${ev.cls.label}</span> ${ev.comment}`
+        ? `<span class="class-pill" style="background:${ev.cls.color}; margin-right:6px;">${ev.cls.symbol}</span> ${ev.comment}`
         : `Move ${reviewIndex}`;
     }
 
@@ -6221,7 +6221,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const bCnt = moveEvaluations.filter(m => m.mover === 'b' && m.cls.key === key).length;
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><span class="class-pill" style="background:${info.color}; margin-right:6px;">${info.symbol}</span> ${info.label}</td>
+        <td><span class="class-pill" title="${info.label}" style="background:${info.color}; margin-right:6px;">${info.symbol}</span></td>
         <td style="font-weight:800; color:${wCnt > 0 ? info.color : '#777'};">${wCnt}</td>
         <td style="font-weight:800; color:${bCnt > 0 ? info.color : '#777'};">${bCnt}</td>
       `;
