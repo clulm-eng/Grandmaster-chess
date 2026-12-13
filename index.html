@@ -1018,6 +1018,8 @@ if ("serviceWorker" in navigator) {
             <button type="button" id="gm-friend-add" style="font-size:11px;padding:6px 9px;">Add</button>
           </div>
           <div id="gm-friend-status" aria-live="polite" style="font-size:10px;color:var(--text-muted);min-height:14px;">Sign in to add and manage friends.</div>
+          <strong style="font-size:11px;margin-top:3px;">⚔️ Duel Invitations</strong>
+          <div id="gm-duel-invites" class="lb-list" style="max-height:150px;min-height:24px;"></div>
           <div id="gm-friend-list" class="lb-list" style="max-height:230px;min-height:45px;"></div>
         </div>
       </div>
@@ -2594,6 +2596,7 @@ if ("serviceWorker" in navigator) {
     liveLbClient = window.gmSupabase;
     refreshLiveLeaderboard();
     refreshGrandmasterFriends();
+    refreshGrandmasterDuelInvites();
     publishMyLiveProfile(true).then(() => {
       if (activeAccountUsername) syncBadgesAcrossDevices();
     });
@@ -2606,7 +2609,8 @@ if ("serviceWorker" in navigator) {
       publishMyLiveProfile(false);
       refreshLiveLeaderboard();
       refreshGrandmasterFriends();
-    }, 15000);
+      refreshGrandmasterDuelInvites();
+    }, 5000);
   }
 
   async function refreshGrandmasterFriends() {
@@ -2657,6 +2661,14 @@ if ("serviceWorker" in navigator) {
         badge.textContent = online ? 'Online' : 'Friend';
         badge.style.cssText = 'font-size:10px;color:' + (online ? '#4ade80' : 'var(--text-muted)') + ';';
         row.appendChild(badge);
+        const challenge = document.createElement('button');
+        challenge.type = 'button'; challenge.textContent = '⚔️ Duel'; challenge.title = 'Invite this friend to a chess duel';
+        challenge.style.cssText = 'font-size:10px;padding:5px 7px;background:#7c3aed;color:white;border:0;border-radius:6px;';
+        challenge.addEventListener('click', async () => {
+          if (typeof window.gmSendDuelInvite !== 'function') { status.textContent = 'Online chess is still connecting. Try again in a moment.'; return; }
+          await window.gmSendDuelInvite(friend.username);
+        });
+        row.appendChild(challenge);
         const remove = document.createElement('button');
         remove.type = 'button'; remove.textContent = 'Remove'; remove.style.cssText = 'font-size:10px;padding:5px 7px;';
         remove.addEventListener('click', () => removeGrandmasterFriend(friend.username));
@@ -2665,6 +2677,63 @@ if ("serviceWorker" in navigator) {
       list.appendChild(row);
     });
     if (status && !status.textContent) status.textContent = 'Friends, incoming requests, and sent requests.';
+  }
+
+  async function refreshGrandmasterDuelInvites() {
+    const list = document.getElementById('gm-duel-invites');
+    if (!list || !liveLbClient) return;
+    const { data: sessionData } = await liveLbClient.auth.getSession();
+    if (!sessionData || !sessionData.session) {
+      list.innerHTML = '<div style="padding:6px;color:var(--text-muted);font-size:10px;">Sign in to receive duel invitations.</div>';
+      return;
+    }
+    const { data, error } = await liveLbClient.rpc('grandmaster_get_duel_invites');
+    if (error) {
+      list.innerHTML = '<div style="padding:6px;color:#fca5a5;font-size:10px;">Run friend-duel-setup.sql in Supabase to enable duels.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    const rows = Array.isArray(data) ? data : [];
+    if (!rows.length) {
+      list.innerHTML = '<div style="padding:6px;color:var(--text-muted);font-size:10px;">No pending duel invitations.</div>';
+      return;
+    }
+    rows.forEach(invite => {
+      const row = document.createElement('div');
+      row.className = 'lb-row';
+      const info = document.createElement('div');
+      info.className = 'lb-user-info';
+      const name = document.createElement('div');
+      name.className = 'lb-name';
+      name.textContent = (invite.direction === 'incoming' ? '⚔️ ' : '⌛ ') + (invite.display_name || invite.username);
+      const sub = document.createElement('div');
+      sub.style.cssText = 'font-size:10px;color:var(--text-muted);';
+      sub.textContent = invite.direction === 'incoming' ? '@' + invite.username + ' challenged you!' : 'Waiting for @' + invite.username;
+      info.append(name, sub); row.appendChild(info);
+      if (invite.direction === 'incoming') {
+        const accept = document.createElement('button');
+        accept.type = 'button'; accept.textContent = 'Accept'; accept.style.cssText = 'font-size:10px;padding:5px 7px;background:#16834a;color:white;border:0;border-radius:6px;';
+        accept.addEventListener('click', async () => {
+          if (typeof window.gmAcceptDuelInvite !== 'function') { const s=document.getElementById('gm-friend-status'); if(s)s.textContent='Online chess is still connecting.'; return; }
+          await window.gmAcceptDuelInvite(invite.invite_id);
+          await refreshGrandmasterDuelInvites();
+        });
+        const decline = document.createElement('button');
+        decline.type = 'button'; decline.textContent = 'Decline'; decline.style.cssText = 'font-size:10px;padding:5px 7px;';
+        decline.addEventListener('click', async () => {
+          const { error: declineError } = await liveLbClient.rpc('grandmaster_decline_duel_invite', { p_invite_id: invite.invite_id });
+          const s = document.getElementById('gm-friend-status');
+          if (s) s.textContent = declineError ? declineError.message : 'Duel invitation declined.';
+          await refreshGrandmasterDuelInvites();
+        });
+        row.append(accept, decline);
+      } else {
+        const pending = document.createElement('span');
+        pending.textContent = 'Pending'; pending.style.cssText = 'font-size:10px;color:#fbbf24;';
+        row.appendChild(pending);
+      }
+      list.appendChild(row);
+    });
   }
 
   async function addGrandmasterFriend() {
@@ -5695,6 +5764,50 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         showStatus('Room created. Waiting for your opponent...');
       }
     }
+
+    window.gmSendDuelInvite = async function(username) {
+      if (!onlineClient) { showStatus('Online service is still connecting.'); return; }
+      if (onlineRoomCode) { showStatus('Leave your current online game before sending a duel invite.'); return; }
+      const authUid = await getOnlineAuthUid();
+      if (!authUid || !activeAccountUsername) { showStatus('Sign in to your chess account before sending a duel invite.'); return; }
+      showStatus('Creating a duel invitation for @' + username + '...');
+      modeSelect.value = 'pvp';
+      initGame();
+      let room = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const code = makeRoomCode();
+        const result = await onlineClient.from('chess_rooms').insert({
+          room_code: code, white_player: authUid, white_username: myProfile.username || activeAccountUsername,
+          fen: engine.getFEN(), san_history: [], room_type: 'friend', status: 'waiting'
+        }).select().maybeSingle();
+        if (!result.error && result.data) { room = result.data; break; }
+        if (result.error && !String(result.error.message || '').toLowerCase().includes('duplicate')) {
+          showStatus('Could not create duel room: ' + result.error.message); return;
+        }
+      }
+      if (!room) { showStatus('Could not create a duel room. Please try again.'); return; }
+      const { error } = await onlineClient.rpc('grandmaster_send_duel_invite', {
+        p_username: username, p_room_code: room.room_code
+      });
+      if (error) {
+        await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', room.room_code);
+        showStatus('Could not send duel invitation: ' + error.message); return;
+      }
+      await attachToRoom(room, 'w', 'Friend Duel');
+      showStatus('Duel invitation sent to @' + username + '. Waiting for them to accept...');
+      if (typeof refreshGrandmasterDuelInvites === 'function') refreshGrandmasterDuelInvites();
+    };
+
+    window.gmAcceptDuelInvite = async function(inviteId) {
+      if (!onlineClient) { showStatus('Online service is still connecting.'); return; }
+      if (onlineRoomCode) { showStatus('Leave your current online game before accepting a duel.'); return; }
+      const { data: roomCode, error } = await onlineClient.rpc('grandmaster_accept_duel_invite', { p_invite_id: inviteId });
+      if (error) { showStatus('Could not accept duel: ' + error.message); return; }
+      const { data: room, error: roomError } = await onlineClient.from('chess_rooms').select('*').eq('room_code', roomCode).maybeSingle();
+      if (roomError || !room) { showStatus('Duel accepted, but the game room could not be loaded. Refresh and rejoin.'); return; }
+      await attachToRoom(room, 'b', 'Friend Duel');
+      showStatus('Duel accepted! You are Black. The game is live.');
+    };
 
     async function createRoom(roomType) {
       if (!onlineClient) return showStatus('Online service is still connecting. Try again in a moment.');
