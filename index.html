@@ -4563,11 +4563,16 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const isOpponentPiece = !!window.gmBoardOnlineActive && !!boardOnlineSide &&
         ((boardOnlineSide === 'w' && piece.color === 'b') ||
          (boardOnlineSide === 'b' && piece.color === 'w'));
-      // Render each player's equipped skin only on that player's own pieces.
+      // Bots always use the default Classic skin; the human keeps their equipped skin.
+      const botColor = flipped ? 'w' : 'b';
+      const isBotPiece = isAIEnabled() && !window.gmBoardOnlineActive && piece.color === botColor;
+      // Online opponents use their own equipped skin; offline bots are always Classic.
       const style = String(
-        isOpponentPiece
-          ? (opponentPieceStyle || 'classic')
-          : (cloudEquippedPieceStyle || (myProfile && myProfile.pieceStyle) || 'classic')
+        isBotPiece
+          ? 'classic'
+          : isOpponentPiece
+            ? (opponentPieceStyle || 'classic')
+            : (cloudEquippedPieceStyle || (myProfile && myProfile.pieceStyle) || 'classic')
       ).toLowerCase();
       pieceDiv.dataset.pieceSkin = style;
       pieceDiv.classList.add('gm-piece-skin', 'gm-piece-skin-' + style);
