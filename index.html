@@ -2559,8 +2559,9 @@ if ("serviceWorker" in navigator) {
     liveLbStarted = true;
     liveLbClient = window.gmSupabase;
     refreshLiveLeaderboard();
-    publishMyLiveProfile(true);
-    if (activeAccountUsername) syncBadgesAcrossDevices();
+    publishMyLiveProfile(true).then(() => {
+      if (activeAccountUsername) syncBadgesAcrossDevices();
+    });
     if (liveLbClient.channel) {
       liveLbChannel = liveLbClient.channel('grandmaster-live-public-profiles')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'grandmaster_public_profiles' }, () => refreshLiveLeaderboard())
