@@ -4842,18 +4842,18 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       pill.style.background = '#555';
       pill.textContent = 'READY';
       txt.style.color = 'var(--text-muted)';
-      txt.textContent = 'Play a move for instant analysis';
+      txt.textContent = '';
+      txt.style.display = 'none';
       best.textContent = '';
       return;
     }
 
     pill.style.background = analysis.cls.color;
     pill.textContent = analysis.cls.symbol;
-    txt.style.color = '#f0f0f0';
-    txt.textContent = analysis.comment;
-    best.textContent = (analysis.cls.key === 'inaccuracy' || analysis.cls.key === 'mistake' || analysis.cls.key === 'blunder')
-      ? `Best: ${analysis.bestSan}`
-      : '';
+    // Live game move feedback is symbol-only: hide all descriptive grade text.
+    txt.textContent = '';
+    txt.style.display = 'none';
+    best.textContent = '';
   }
 
   function renderAll() {
