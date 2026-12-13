@@ -4672,9 +4672,16 @@ if ("serviceWorker" in navigator) {
   if (removeTagBtn) removeTagBtn.addEventListener('click', () => changeRemotePlayerTag(true));
 
   document.getElementById('mod-godmode').addEventListener('click', () => {
+    if (!ownerUnlocked) return;
     mods.godMode = !mods.godMode;
     document.getElementById('mod-godmode').classList.toggle('active', mods.godMode);
     document.getElementById('godmode-state').textContent = mods.godMode ? 'ON' : 'OFF';
+    if (mods.godMode && gameOver) {
+      gameOver = false;
+      startClock();
+      statusBanner.classList.remove('alert');
+      statusBanner.textContent = '♔ Immortal King activated — White is back in the game.';
+    }
     legalMovesCache = engine.getLegalMoves();
     renderAll();
   });
