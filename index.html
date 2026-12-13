@@ -1352,7 +1352,7 @@ if ("serviceWorker" in navigator) {
           <select id="gm-tag-choice" style="width:100%;padding:10px;">
             <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option>
             <option value="VIP">VIP / Gold Pieces</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
-            <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option>
+            <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option><option value="Stalemate">Stalemate</option>
           </select>
           <div style="display:flex;gap:8px;">
             <button type="button" id="gm-grant-tag" style="flex:1;">Grant tag</button>
@@ -2482,7 +2482,7 @@ if ("serviceWorker" in navigator) {
       const playerTag = livePlayerTags.get(String(p.username || '').trim().toLowerCase());
       const tagColors = {
         'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
-        'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+        'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa'
       };
       const tagColor = tagColors[String(playerTag || '').toUpperCase()] || '#ffd700';
       row.innerHTML = `
@@ -4178,13 +4178,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (!tagsResult.error && Array.isArray(tagsResult.data)) {
         const colors = {
           'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
-          'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+          'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa'
         };
         const remoteTags = tagsResult.data.map(row => ({
           tag: String(row.tag || '').toUpperCase(),
           color: colors[String(row.tag || '').toUpperCase()] || '#ffd700'
         })).filter(row => row.tag);
-        const systemTags = new Set(['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER']);
+        const systemTags = new Set(['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER','STALEMATE']);
         const localTags = (myProfile.grantedTags || []).filter(tag =>
           !systemTags.has(String(tag.tag || '').toUpperCase()) ||
           ELO_BADGES.some(badge => badge.tag === String(tag.tag || '').toUpperCase())
@@ -4210,9 +4210,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
     const remoteTags = (data || []).map(row => ({ tag: row.tag.toUpperCase(), color: ({
       'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
-      'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+      'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa'
     })[row.tag.toUpperCase()] || '#ffd700' }));
-    const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
+    const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER','STALEMATE'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
     myProfile.grantedTags = [...localOnly, ...remoteTags.filter(rt => !localOnly.some(lt => lt.tag === rt.tag))];
     renderUnlockedSpecialTags();
   }
