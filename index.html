@@ -5377,6 +5377,16 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function showMatchedOpponent(room) {
       if (!room || room.status !== 'playing' || !onlineSide) return;
       const opponentName = await getOpponentDisplayName(room, onlineSide);
+      const myName = String(activeAccountUsername || myProfile.username || 'You').trim() || 'You';
+      const topNameEl = document.getElementById('top-name');
+      const bottomNameEl = document.getElementById('bottom-name');
+      if (onlineSide === 'w') {
+        if (topNameEl) topNameEl.textContent = opponentName;
+        if (bottomNameEl) bottomNameEl.textContent = myName;
+      } else {
+        if (topNameEl) topNameEl.textContent = myName;
+        if (bottomNameEl) bottomNameEl.textContent = opponentName;
+      }
       roomDisplay.textContent = '⚡ GAME FOUND! Playing against ' + opponentName +
         ' — You are ' + (onlineSide === 'w' ? 'White' : 'Black') + '.';
       showStatus('You got into a game! Your opponent is ' + opponentName + '.');
