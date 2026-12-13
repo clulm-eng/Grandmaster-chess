@@ -4573,10 +4573,21 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         toxic:'sepia(.55) saturate(4) hue-rotate(45deg) brightness(1.18) drop-shadow(0 0 6px #a3e635) drop-shadow(0 0 14px #4d7c0f)',
         crystal:'saturate(2.1) hue-rotate(245deg) brightness(1.22) drop-shadow(0 0 5px #f0abfc) drop-shadow(0 0 12px #67e8f9) drop-shadow(0 0 18px #c084fc)'
       };
-      if (filters[style]) pieceDiv.style.filter = filters[style];
+      const effectFilter = filters[style] || '';
+      pieceDiv.dataset.pieceSkin = style;
+      if (effectFilter) pieceDiv.style.setProperty('filter', effectFilter, 'important');
+      // Apply the effect to the actual SVG too. This avoids browsers/mobile
+      // compositing the transparent wrapper without visibly filtering its SVG.
+      const pieceSvg = pieceDiv.querySelector('svg');
+      if (pieceSvg && effectFilter) {
+        pieceSvg.style.setProperty('filter', effectFilter, 'important');
+        pieceSvg.style.setProperty('overflow', 'visible', 'important');
+      }
       if (style === 'galaxy') {
         pieceDiv.style.position='relative';
-        pieceDiv.style.filter='saturate(3.2) hue-rotate(245deg) brightness(1.28) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #a855f7) drop-shadow(0 0 15px #6366f1) drop-shadow(0 0 22px #ec4899)';
+        const galaxyFilter='saturate(3.2) hue-rotate(245deg) brightness(1.28) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #a855f7) drop-shadow(0 0 15px #6366f1) drop-shadow(0 0 22px #ec4899)';
+        pieceDiv.style.setProperty('filter', galaxyFilter, 'important');
+        if (pieceSvg) pieceSvg.style.setProperty('filter', galaxyFilter, 'important');
         const stars=document.createElement('div');
         stars.setAttribute('aria-hidden','true');
         stars.style.cssText='position:absolute;z-index:3;inset:7%;pointer-events:none;border-radius:35%;opacity:1;mix-blend-mode:screen;background-color:rgba(80,35,180,.13);background-image:radial-gradient(circle at 18% 20%,#fff 0 1.7px,transparent 2.8px),radial-gradient(circle at 72% 18%,#f5d0fe 0 1.6px,transparent 2.8px),radial-gradient(circle at 48% 42%,#bfdbfe 0 1.5px,transparent 2.7px),radial-gradient(circle at 82% 67%,#fff 0 1.5px,transparent 2.8px),radial-gradient(circle at 23% 78%,#e9d5ff 0 1.7px,transparent 2.8px),radial-gradient(ellipse at 50% 50%,rgba(147,51,234,.35),rgba(30,64,175,.12) 55%,transparent 80%);filter:drop-shadow(0 0 3px #fff);';
@@ -5848,31 +5859,27 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     try {
       const profileUsername = String(activeAccountUsername || myProfile.username || '').trim();
       let data = null;
-      let error = null;
       let matchedBy = '';
-      // Prefer the actual chess username. A valid Supabase session can belong
-      // to a different email/account than the currently selected chess profile.
-      if (profileUsername && profileUsername.toLowerCase() !== 'player') {
-        const byName = await client.from('grandmaster_public_profiles')
-          .select('piece_style').ilike('username', profileUsername).maybeSingle();
-        data = byName.data;
-        error = byName.error;
-        matchedBy = 'chess username';
-      }
-      if (!data || !data.piece_style) {
-        const { data: authResult, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
-        if (authResult && authResult.user && authResult.user.id) {
-          const byUser = await client.from('grandmaster_public_profiles')
-            .select('piece_style').eq('user_id', authResult.user.id).maybeSingle();
-          if (byUser.error) throw byUser.error;
-          if (byUser.data && byUser.data.piece_style) {
-            data = byUser.data;
-            matchedBy = 'authenticated user';
-          }
+      // The signed-in Supabase identity is authoritative for the owner's
+      // equipped skin; only fall back to a local chess username if no session.
+      const { data: authResult, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      if (authResult && authResult.user && authResult.user.id) {
+        const byUser = await client.from('grandmaster_public_profiles')
+          .select('piece_style').eq('user_id', authResult.user.id).maybeSingle();
+        if (byUser.error) throw byUser.error;
+        if (byUser.data && byUser.data.piece_style) {
+          data = byUser.data;
+          matchedBy = 'authenticated user';
         }
       }
-      if (error) throw error;
+      if (!data && profileUsername && profileUsername.toLowerCase() !== 'player') {
+        const byName = await client.from('grandmaster_public_profiles')
+          .select('piece_style').ilike('username', profileUsername).maybeSingle();
+        if (byName.error) throw byName.error;
+        data = byName.data;
+        matchedBy = 'chess username';
+      }
       const cloudStyle = String(data && data.piece_style || '').toLowerCase();
       if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) {
         // Identity/session hydration can finish after the first page-load tick.
