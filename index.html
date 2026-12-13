@@ -1236,7 +1236,7 @@ if ("serviceWorker" in navigator) {
 <div class="modal-backdrop hidden" id="owner-backdrop">
   <div class="owner-modal">
     <div class="owner-modal-header">
-      <h2>&#128081; Owner Mod Panel (@Melon)</h2>
+      <h2>&#128081; Owner Mod Panel</h2>
       <button type="button" id="close-owner-btn" style="padding:4px 10px; min-height:32px;">&#10005;</button>
     </div>
 
@@ -4364,6 +4364,8 @@ if ("serviceWorker" in navigator) {
   const tagStatus = document.getElementById('gm-tag-status');
   let gmOwnerVerified = false;
   updateOwnerButtonVisibility();
+  // Owner access is determined only by the Supabase owner account.
+  // A chess username such as "Melon" does not grant or block owner access.
   async function verifyGrandmasterOwner() {
     const client = window.gmSupabase;
     if (!client) throw new Error('Secure connection is still loading. Reopen the panel in a moment.');
