@@ -1296,7 +1296,7 @@ if ("serviceWorker" in navigator) {
           <input id="gm-tag-username" type="text" maxlength="18" placeholder="Player's exact chess username" style="width:100%;padding:10px;">
           <select id="gm-tag-choice" style="width:100%;padding:10px;">
             <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option>
-            <option value="VIP">VIP</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
+            <option value="VIP">VIP / Gold Pieces</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
             <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option>
           </select>
           <div style="display:flex;gap:8px;">
@@ -4053,7 +4053,7 @@ if ("serviceWorker" in navigator) {
 
   const PIECE_SHOP_ITEMS = [
     {id:'classic',name:'Classic',price:0,icon:'♟',desc:'Original tournament look'},
-    {id:'royal',name:'Royal Gold',price:300,icon:'♛',desc:'Golden royal glow'},
+    {id:'royal',name:'Royal Gold',ownerOnly:true,icon:'♛',desc:'Owner-exclusive golden pieces'},
     {id:'neon',name:'Neon',price:500,icon:'♞',desc:'Electric blue glow'},
     {id:'shadow',name:'Shadow',price:700,icon:'♜',desc:'Dark pieces with violet aura'},
     {id:'ice',name:'Ice Crystal',price:900,icon:'❄️',desc:'Frosty crystal shine'}
@@ -4066,12 +4066,19 @@ if ("serviceWorker" in navigator) {
     if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
     if (!myProfile.ownedPieceStyles.includes('classic')) myProfile.ownedPieceStyles.unshift('classic');
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
+    const hasOwnerGoldAccess = (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'VIP');
+    if (!hasOwnerGoldAccess) {
+      myProfile.ownedPieceStyles = myProfile.ownedPieceStyles.filter(id => id !== 'royal');
+      if (myProfile.pieceStyle === 'royal') myProfile.pieceStyle = 'classic';
+    } else if (!myProfile.ownedPieceStyles.includes('royal')) {
+      myProfile.ownedPieceStyles.push('royal');
+    }
     if (balance) balance.textContent = 'Peak Elo: ' + peakElo;
     list.replaceChildren();
     PIECE_SHOP_ITEMS.forEach(item => {
       const owned = myProfile.ownedPieceStyles.includes(item.id);
       const active = (myProfile.pieceStyle || 'classic') === item.id;
-      const eligible = peakElo >= item.price;
+      const eligible = item.ownerOnly ? hasOwnerGoldAccess : peakElo >= item.price;
       const card = document.createElement('div');
       card.style.cssText = 'background:#202938;border:1px solid '+(active?'#facc15':'#475569')+';border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0;';
       const preview = document.createElement('div');
@@ -4080,9 +4087,10 @@ if ("serviceWorker" in navigator) {
       const name = document.createElement('strong'); name.textContent = item.name; name.style.fontSize='12px';
       const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;color:#cbd5e1;min-height:25px;';
       const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:6px;';
-      btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : eligible ? 'Unlock · ' + item.price + ' Elo' : 'Requires ' + item.price + ' Elo';
-      btn.disabled = active || (!owned && !eligible);
+      btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : item.ownerOnly ? 'Only Owner can grant' : eligible ? 'Unlock · ' + item.price + ' Elo' : 'Requires ' + item.price + ' Elo';
+      btn.disabled = active || (!owned && (!eligible || item.ownerOnly));
       btn.addEventListener('click', () => {
+        if (item.ownerOnly && !hasOwnerGoldAccess) { if(status)status.textContent='Only the Owner can grant Royal Gold pieces.'; return; }
         if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
         const currentPeakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
         if (currentPeakElo < item.price) { if(status)status.textContent='Reach '+item.price+' Elo to unlock '+item.name+'. Your Elo will not be spent.'; return; }
