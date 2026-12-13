@@ -7150,6 +7150,25 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         const previousMoveCount = sanHistory.length;
         const incomingHistory = Array.isArray(row.san_history) ? row.san_history.slice() : [];
         const opponentMadeMove = incomingHistory.length > previousMoveCount;
+        // Reconstruct the newest remote move from the position we had before
+        // the update. This feeds the same lastMove renderer used for local moves.
+        let incomingLastMove = null;
+        if (opponentMadeMove) {
+          try {
+            const previousFen = engine.getFEN();
+            const legalBeforeUpdate = engine.getLegalMoves();
+            for (const candidate of legalBeforeUpdate) {
+              const probe = new ChessEngine(previousFen);
+              probe.makeMoveInternal(candidate);
+              if (probe.getFEN() === row.fen) {
+                incomingLastMove = { ...candidate };
+                break;
+              }
+            }
+          } catch (moveMatchError) {
+            console.warn('Could not reconstruct opponent move highlight:', moveMatchError);
+          }
+        }
         receivingRemoteMove = true;
         try {
           engine.loadFEN(row.fen);
@@ -7158,6 +7177,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           fenSnapshots = [row.fen];
           moveEvaluations = [];
           lastClassification = null;
+          lastMove = incomingLastMove;
           selectedSq = null;
           hintMove = null;
           lastMove = null;
@@ -7601,7 +7621,8 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
        <li><strong>Mobile layout:</strong> removed the floating bottom overlay on phones. The sidebar tabs now stay in normal page flow, with a separate scrollable panel and safe-area spacing so the board, controls, and tabs cannot cover one another.</li>
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
-       <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter, added a fresh room-state check after live subscriptions connect, and added a polling fallback so White is notified even if the join event is missed. Room creation and joining now save the signed-in account username as a fallback.</li>
+       <li><strong>Online moves:</strong> opponent moves now highlight their origin and destination squares just like your own moves. The latest remote move is reconstructed from the previous position so the normal last-move highlight and animation can be used.</li>
+      <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter, added a fresh room-state check after live subscriptions connect, and added a polling fallback so White is notified even if the join event is missed. Room creation and joining now save the signed-in account username as a fallback.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
        <li><strong>Your cosmetics stay yours:</strong> in online matches, your pieces show your equipped skin and your opponent's pieces show theirs.</li>
@@ -7613,7 +7634,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-quick-match-player-sync-20';
+  const version = '2026-12-13-opponent-move-highlights-21';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
