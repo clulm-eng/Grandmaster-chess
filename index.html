@@ -4918,6 +4918,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     })[row.tag.toUpperCase()] || '#ffd700' }));
     const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER','STALEMATE','PWTO'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
     myProfile.grantedTags = [...localOnly, ...remoteTags.filter(rt => !localOnly.some(lt => lt.tag === rt.tag))];
+    if (gmOwnerVerified) {
+      [...ELO_BADGES.map(b => ({tag:b.tag,color:b.color,minElo:b.minElo})),
+        ...['Beta Tester','Admin','GALAXY PIECES','VIP','Dev','Mod','World Champ','Grandmaster','Stalemate','PWTO'].map(tag => ({tag,color:'#ffd700'}))
+      ].forEach(b => {
+        if (!myProfile.grantedTags.some(t => String(t.tag || '').toUpperCase() === b.tag.toUpperCase())) myProfile.grantedTags.push(b);
+      });
+    }
     const equipped = String(myProfile.tag || 'PLAYER').toUpperCase();
     const stillAllowed = equipped === 'PLAYER' ||
       ELO_BADGES.some(b => String(b.tag).toUpperCase() === equipped &&
