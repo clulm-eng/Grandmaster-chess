@@ -7244,14 +7244,33 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function attachToRoom(room, side, label) {
       stopMatchmaking();
       onlineEloSubmitStarted = false;
+      const authenticatedPlayerId = await getOnlineAuthUid();
+      const whitePlayerId = String(room && room.white_player || '');
+      const blackPlayerId = String(room && room.black_player || '');
+      let assignedSide = side;
+      // The room's participant IDs are authoritative: each connected player
+      // must control exactly one opposite chess color, regardless of caller.
+      if (authenticatedPlayerId && whitePlayerId && String(authenticatedPlayerId) === whitePlayerId) {
+        assignedSide = 'w';
+      } else if (authenticatedPlayerId && blackPlayerId && String(authenticatedPlayerId) === blackPlayerId) {
+        assignedSide = 'b';
+      } else if (authenticatedPlayerId && (whitePlayerId || blackPlayerId)) {
+        showStatus('Could not verify your color in this room. Please leave and reconnect.');
+        return;
+      }
+      if (room && room.status === 'playing' && whitePlayerId && blackPlayerId && whitePlayerId === blackPlayerId) {
+        showStatus('Matchmaking returned the same player for both colors. Please search again.');
+        return;
+      }
       onlineRoomCode = room.room_code;
-      onlineSide = side;
+      onlineSide = assignedSide;
+      opponentPieceStyle = 'classic';
       matchedRoomCode = null;
       window.gmBoardOnlineActive = true;
-      window.gmBoardOnlineSide = side;
+      window.gmBoardOnlineSide = assignedSide;
       applyGrandmasterRoomMods(room.gm_mods);
       // Match chess.com orientation: the side playing Black sees Black at the bottom.
-      flipped = side === 'b';
+      flipped = assignedSide === 'b';
       modeSelect.value = 'pvp';
       initGame();
       if (room.fen) {
@@ -7261,7 +7280,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         sanHistory = Array.isArray(room.san_history) ? room.san_history.slice() : [];
         renderAll();
       }
-      roomDisplay.textContent = label + ': ' + onlineRoomCode + ' — You are ' + (side === 'w' ? 'White' : 'Black') + '.';
+      roomDisplay.textContent = label + ': ' + onlineRoomCode + ' — You are ' + (assignedSide === 'w' ? 'White' : 'Black') + '.';
       setOnlineControls(true);
       subscribeToRoom();
       if (room.status === 'playing') {
@@ -7595,7 +7614,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
        <li><strong>Online moves:</strong> opponent moves now highlight their origin and destination squares just like your own moves. The latest remote move is reconstructed from the previous position so the normal last-move highlight and animation can be used.</li>
        <li><strong>No bot takeover:</strong> online matches never start or run the computer opponent for a disconnected player. The game waits for that human player to reconnect or for the match to be ended.</li>
-       <li><strong>Online-only matchmaking:</strong> Quick Match and private rooms now reject offline hosts, and friend duel invitations are only available while the friend is online. Presence expires after two minutes without a live profile heartbeat.</li>
+       <li><strong>Quick Match colors:</strong> each player is assigned White or Black from the room participant IDs, with a check that the two colors belong to different players.</li>\n      <li><strong>Online-only matchmaking:</strong> Quick Match and private rooms now reject offline hosts, and friend duel invitations are only available while the friend is online. Presence expires after two minutes without a live profile heartbeat.</li>
       <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter, added a fresh room-state check after live subscriptions connect, and added a polling fallback so White is notified even if the join event is missed. Room creation and joining now save the signed-in account username as a fallback.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
@@ -7608,7 +7627,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-online-only-game-connection-23';
+  const version = '2026-12-13-quick-match-opposite-colors-24';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
