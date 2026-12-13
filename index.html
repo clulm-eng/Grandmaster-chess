@@ -4447,7 +4447,9 @@ if ("serviceWorker" in navigator) {
         return;
       }
       try {
-        await claimGlobalUsername(record.username, 'account:' + key);
+        const savedUsername = record.data && record.data.profile && record.data.profile.username
+          ? record.data.profile.username : record.username;
+        await claimGlobalUsername(savedUsername, 'account:' + key);
       } catch (claimError) {
         if (authFeedback) authFeedback.textContent = claimError.message;
         return;
