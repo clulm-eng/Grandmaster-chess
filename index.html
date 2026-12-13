@@ -4245,7 +4245,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (aiThinking || p.color !== engine.turn) return;
     if (isAIEnabled() && engine.turn === 'b' && !(ownerUnlocked && mods.freeMove)) return;
 
-    const sqEl = e.currentTarget;
+    const sqEl = e.target && e.target.closest ? e.target.closest('.square') : null;
     const pieceEl = sqEl ? sqEl.querySelector('.piece') : null;
     dragState = {
       fromR: r,
@@ -4365,6 +4365,34 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
   });
 
+  // Delegate board input from the board container so it also works when
+  // the defensive/static board renderer rebuilds squares without local handlers.
+  if (boardEl && !boardEl.dataset.gmInputDelegated) {
+    boardEl.dataset.gmInputDelegated = 'true';
+    boardEl.addEventListener('contextmenu', e => {
+      const sq = e.target && e.target.closest ? e.target.closest('.square') : null;
+      if (!sq || !boardEl.contains(sq)) return;
+      e.preventDefault();
+      handlePremoveInput(Number(sq.dataset.r), Number(sq.dataset.c));
+    });
+    boardEl.addEventListener('pointerdown', e => {
+      const sq = e.target && e.target.closest ? e.target.closest('.square') : null;
+      if (!sq || !boardEl.contains(sq)) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const r = Number(sq.dataset.r), c = Number(sq.dataset.c);
+      pointerTap = { r, c, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+      startPiecePointer(e, r, c);
+      handleSquareClick(r, c);
+      setSuppressClickBrief();
+    });
+    boardEl.addEventListener('click', e => {
+      const sq = e.target && e.target.closest ? e.target.closest('.square') : null;
+      if (!sq || !boardEl.contains(sq)) return;
+      if (suppressNextClick) { suppressNextClick = false; return; }
+      handleSquareClick(Number(sq.dataset.r), Number(sq.dataset.c));
+    });
+  }
+
   window.addEventListener('pointercancel', () => { pointerTap = null; cleanupDrag(); });
 
   function renderBoardCore() {
@@ -4467,20 +4495,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         }
 
         sq.dataset.r = String(r); sq.dataset.c = String(c);
-        sq.addEventListener('contextmenu', e => { e.preventDefault(); handlePremoveInput(r, c); });
-        sq.addEventListener('pointerdown', e => {
-          if (e.button !== 0 && e.pointerType === 'mouse') return;
-          pointerTap = { r, c, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-          if (typeof startPiecePointer === 'function') startPiecePointer(e, r, c);
-          // Handle selection/moves directly on pointerdown so desktop and touch
-          // browsers do not depend on generating a follow-up synthetic click.
-          handleSquareClick(r, c);
-          setSuppressClickBrief();
-        });
-        sq.addEventListener('click', () => {
-          if (suppressNextClick) { suppressNextClick = false; return; }
-          handleSquareClick(r, c);
-        });
         boardEl.appendChild(sq);
       }
     }
@@ -4536,8 +4550,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           else { el.textContent=glyph[piece.type]||''; el.style.fontSize='min(9vw,56px)'; el.style.color=piece.color==='w'?'#fff':'#222'; }
           sq.appendChild(el);
         }
-        sq.addEventListener('click',()=>handleSquareClick(r,c));
-        sq.addEventListener('pointerdown',e=>{ if(e.button!==0 && e.pointerType==='mouse')return; pointerTap={r,c,x:e.clientX,y:e.clientY,pointerId:e.pointerId}; });
         boardEl.appendChild(sq);
       }
     }
