@@ -6308,9 +6308,26 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           selectedSq = null;
           hintMove = null;
           lastMove = null;
+          const wasAlreadyOver = gameOver;
           gameOver = row.status === 'finished';
+          if (row.status === 'finished' && !wasAlreadyOver) {
+            clearInterval(clockInterval);
+            const remoteCheckmate = legalMovesCache.length === 0 && engine.isInCheck(engine.turn);
+            if (remoteCheckmate) {
+              const winner = engine.turn === 'w' ? 'Black' : 'White';
+              const resultMessage = `Checkmate! ${winner} wins!`;
+              statusBanner.textContent = resultMessage;
+              statusBanner.classList.add('alert');
+              updateCheckmateBoardOverlay(resultMessage);
+              sfx.end();
+            } else {
+              statusBanner.textContent = 'This online game has ended.';
+              statusBanner.classList.add('alert');
+              updateCheckmateBoardOverlay('');
+            }
+          }
           renderAll();
-          if (opponentMadeMove) sfx.move();
+          if (opponentMadeMove && row.status !== 'finished') sfx.move();
         } catch (err) {
           showStatus('Could not sync the opponent position. Please rejoin the room.');
         } finally {
