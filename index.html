@@ -1212,6 +1212,15 @@ if ("serviceWorker" in navigator) {
         <span style="font-size:11px; color:var(--text-muted);">Reach each rating once to unlock its badge permanently. Badges are free.</span>
         <div id="unlocked-special-tags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
       </div>
+      <div id="piece-shop" style="background:#151923;border:1px solid #475569;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#facc15;font-weight:900;">♟ CHESS PIECE SHOP</span>
+          <span id="piece-shop-balance" style="font-size:11px;color:#facc15;font-weight:800;">Elo: --</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);">Unlock piece effects with Elo. Purchases are saved to your profile.</div>
+        <div id="piece-shop-items" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;"></div>
+        <div id="piece-shop-status" style="font-size:11px;color:var(--text-muted);"></div>
+      </div>
       <input type="hidden" id="profile-tag-input" value="PLAYER">
       <input type="hidden" id="profile-color-input" value="#38bdf8">
 
@@ -2316,7 +2325,9 @@ if ("serviceWorker" in navigator) {
     name: savedProfile.name || 'You',
     tag: savedProfile.tag || 'PLAYER',
     tagColor: savedProfile.tagColor || '#38bdf8',
-    grantedTags: Array.isArray(savedProfile.grantedTags) ? savedProfile.grantedTags : []
+    grantedTags: Array.isArray(savedProfile.grantedTags) ? savedProfile.grantedTags : [],
+    ownedPieceStyles: Array.isArray(savedProfile.ownedPieceStyles) ? savedProfile.ownedPieceStyles : ['classic'],
+    pieceStyle: savedProfile.pieceStyle || 'classic'
   };
 
   let opponentProfile = {
@@ -2629,7 +2640,9 @@ if ("serviceWorker" in navigator) {
         name: myProfile.name,
         tag: myProfile.tag,
         tagColor: myProfile.tagColor,
-        grantedTags: Array.isArray(myProfile.grantedTags) ? [...myProfile.grantedTags] : []
+        grantedTags: Array.isArray(myProfile.grantedTags) ? [...myProfile.grantedTags] : [],
+        ownedPieceStyles: Array.isArray(myProfile.ownedPieceStyles) ? [...myProfile.ownedPieceStyles] : ['classic'],
+        pieceStyle: myProfile.pieceStyle || 'classic'
       },
       elo: playerElo,
       stats: { ...eloStats },
@@ -3682,6 +3695,11 @@ if ("serviceWorker" in navigator) {
           const svg = PIECE_SVGS && PIECE_SVGS[piece.color + piece.type];
           if (svg) pieceDiv.innerHTML = svg;
           else { pieceDiv.textContent = ({K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'}[piece.type] || ''); pieceDiv.style.fontSize = 'min(9vw,56px)'; }
+          const pieceStyle = myProfile.pieceStyle || 'classic';
+          if (pieceStyle === 'royal') { pieceDiv.style.filter = 'sepia(1) saturate(2.8) hue-rotate(350deg) drop-shadow(0 0 5px #facc15)'; }
+          else if (pieceStyle === 'neon') { pieceDiv.style.filter = 'drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 7px #2563eb)'; }
+          else if (pieceStyle === 'shadow') { pieceDiv.style.filter = 'brightness(.72) drop-shadow(0 0 5px #a78bfa)'; }
+          else if (pieceStyle === 'ice') { pieceDiv.style.filter = 'saturate(.45) brightness(1.3) drop-shadow(0 0 6px #7dd3fc)'; }
           sq.appendChild(pieceDiv);
         }
 
@@ -4033,7 +4051,53 @@ if ("serviceWorker" in navigator) {
     document.getElementById('profile-preview-username').textContent = `@${u}`;
   }
 
+  const PIECE_SHOP_ITEMS = [
+    {id:'classic',name:'Classic',price:0,icon:'♟',desc:'Original tournament look'},
+    {id:'royal',name:'Royal Gold',price:300,icon:'♛',desc:'Golden royal glow'},
+    {id:'neon',name:'Neon',price:500,icon:'♞',desc:'Electric blue glow'},
+    {id:'shadow',name:'Shadow',price:700,icon:'♜',desc:'Dark pieces with violet aura'},
+    {id:'ice',name:'Ice Crystal',price:900,icon:'❄️',desc:'Frosty crystal shine'}
+  ];
+  function renderPieceShop() {
+    const list = document.getElementById('piece-shop-items');
+    const balance = document.getElementById('piece-shop-balance');
+    const status = document.getElementById('piece-shop-status');
+    if (!list) return;
+    if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
+    if (!myProfile.ownedPieceStyles.includes('classic')) myProfile.ownedPieceStyles.unshift('classic');
+    if (balance) balance.textContent = 'Elo: ' + playerElo;
+    list.replaceChildren();
+    PIECE_SHOP_ITEMS.forEach(item => {
+      const owned = myProfile.ownedPieceStyles.includes(item.id);
+      const active = (myProfile.pieceStyle || 'classic') === item.id;
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#202938;border:1px solid '+(active?'#facc15':'#475569')+';border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0;';
+      const preview = document.createElement('div');
+      preview.textContent = item.icon + '  ♚ ♕ ♜';
+      preview.style.cssText = 'font-size:23px;text-align:center;color:#f8fafc;text-shadow:0 0 8px '+(item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':'transparent')+';';
+      const name = document.createElement('strong'); name.textContent = item.name; name.style.fontSize='12px';
+      const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;color:#cbd5e1;min-height:25px;';
+      const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:6px;';
+      btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : item.price + ' Elo · Buy';
+      btn.disabled = active;
+      btn.addEventListener('click', () => {
+        if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
+        if (playerElo < item.price) { if(status)status.textContent='You need '+(item.price-playerElo)+' more Elo to buy '+item.name+'.'; return; }
+        playerElo -= item.price;
+        myProfile.ownedPieceStyles.push(item.id);
+        myProfile.pieceStyle=item.id;
+        savePlayerProfile();
+        updatePlayerBars();
+        renderBoard();
+        renderPieceShop();
+        if(status)status.textContent=item.name+' unlocked and equipped!';
+      });
+      card.append(preview,name,desc,btn); list.appendChild(card);
+    });
+  }
+
   function renderUnlockedSpecialTags() {
+    renderPieceShop();
     unlockedSpecialTagsEl.innerHTML = '';
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
     const earned = ELO_BADGES.filter(b => peakElo >= b.minElo);
