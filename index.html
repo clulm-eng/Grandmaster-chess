@@ -3911,22 +3911,11 @@ if ("serviceWorker" in navigator) {
 
   function updateOwnerButtonVisibility() {
     const ownerBtnEl = document.getElementById('open-owner-btn');
-    const isMelon = (myProfile.username || '').trim().toLowerCase() === 'melon';
-    if (isMelon) {
-      ownerUnlocked = true;
-      if (ownerBtnEl) ownerBtnEl.classList.remove('hidden');
-      if (!myProfile.grantedTags.some(t => t.tag === 'OWNER')) {
-        myProfile.grantedTags.push({ tag: 'OWNER', color: '#ffd700' });
-      }
-      if (myProfile.tag === 'PLAYER') {
-        myProfile.tag = 'OWNER';
-        myProfile.tagColor = '#ffd700';
-      }
-    } else {
-      ownerUnlocked = false;
-      if (ownerBtnEl) ownerBtnEl.classList.add('hidden');
-      if (ownerBackdrop) ownerBackdrop.classList.add('hidden');
-    }
+    // The menu entry stays available so the owner can sign in; privileged
+    // features remain locked until Supabase verifies the owner's account.
+    if (ownerBtnEl) ownerBtnEl.classList.remove('hidden');
+    ownerUnlocked = !!gmOwnerVerified;
+    if (!ownerUnlocked && ownerBackdrop) ownerBackdrop.classList.add('hidden');
   }
 
   async function refreshRemotePlayerTags() {
@@ -4325,7 +4314,7 @@ if ("serviceWorker" in navigator) {
   // Owner Panel Wiring
   const openOwnerBtn = document.getElementById('open-owner-btn');
   const closeOwnerBtn = document.getElementById('close-owner-btn');
-  if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => { if (ownerUnlocked) ownerBackdrop.classList.remove('hidden'); });
+  if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => { ownerBackdrop.classList.remove('hidden'); });
   if (closeOwnerBtn) closeOwnerBtn.addEventListener('click', () => ownerBackdrop.classList.add('hidden'));
 
   const ownerAuthStatus = document.getElementById('gm-owner-auth-status');
@@ -4339,6 +4328,7 @@ if ("serviceWorker" in navigator) {
     const { data, error } = await client.rpc('is_grandmaster_owner');
     if (error || data !== true) throw new Error('This Supabase account is not authorized as the owner.');
     gmOwnerVerified = true;
+    updateOwnerButtonVisibility();
     if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner verified. Secure tag management is enabled.';
     return client;
   }
@@ -4357,6 +4347,7 @@ if ("serviceWorker" in navigator) {
       document.getElementById('gm-owner-password').value = '';
     } catch (e) {
       gmOwnerVerified = false;
+      updateOwnerButtonVisibility();
       ownerAuthStatus.textContent = e.message || 'Owner sign-in failed.';
     } finally { ownerLoginBtn.disabled = false; }
   });
