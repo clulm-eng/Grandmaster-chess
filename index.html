@@ -5750,17 +5750,18 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     async function getOpponentDisplayName(room, side) {
-      const opponentUsername = side === 'w' ? room.black_username : room.white_username;
+      const opponentUsername = String(side === 'w'
+        ? (room.black_username || room.black_display_name || '')
+        : (room.white_username || room.white_display_name || '')).trim();
       if (!opponentUsername) return 'Opponent';
       try {
-        const { data } = await onlineClient.from('grandmaster_public_profiles')
+        const { data, error } = await onlineClient.from('grandmaster_public_profiles')
           .select('display_name,username')
           .eq('username', opponentUsername)
           .maybeSingle();
-        return (data && data.display_name) || opponentUsername;
-      } catch (err) {
-        return opponentUsername;
-      }
+        if (!error && data) return String(data.display_name || data.username || opponentUsername).trim();
+      } catch (err) { /* Use the room's saved username below. */ }
+      return opponentUsername;
     }
 
     async function getOnlineAuthUid() {
@@ -5822,12 +5823,31 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const myName = String(activeAccountUsername || myProfile.username || 'You').trim() || 'You';
       const topNameEl = document.getElementById('top-name');
       const bottomNameEl = document.getElementById('bottom-name');
+      const topTagEl = document.getElementById('top-tag');
+      const bottomTagEl = document.getElementById('bottom-tag');
+      const topEloEl = document.getElementById('top-elo');
+      const bottomEloEl = document.getElementById('bottom-elo');
       if (onlineSide === 'w') {
         if (topNameEl) topNameEl.textContent = opponentName;
         if (bottomNameEl) bottomNameEl.textContent = myName;
+        if (topTagEl) topTagEl.textContent = 'OPPONENT';
+        if (bottomTagEl) bottomTagEl.textContent = 'YOU';
       } else {
         if (topNameEl) topNameEl.textContent = myName;
         if (bottomNameEl) bottomNameEl.textContent = opponentName;
+        if (topTagEl) topTagEl.textContent = 'YOU';
+        if (bottomTagEl) bottomTagEl.textContent = 'OPPONENT';
+      }
+      const opponentUsername = onlineSide === 'w' ? room.black_username : room.white_username;
+      if (opponentUsername && onlineClient) {
+        const { data } = await onlineClient.from('grandmaster_public_profiles')
+          .select('elo')
+          .eq('username', opponentUsername)
+          .maybeSingle();
+        const opponentEloEl = onlineSide === 'w' ? topEloEl : bottomEloEl;
+        if (opponentEloEl && data && Number.isFinite(Number(data.elo))) {
+          opponentEloEl.textContent = String(data.elo);
+        }
       }
       roomDisplay.textContent = '⚡ GAME FOUND! Playing against ' + opponentName +
         ' — You are ' + (onlineSide === 'w' ? 'White' : 'Black') + '.';
