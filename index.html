@@ -6543,7 +6543,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         }
         const { data } = await onlineClient.from('grandmaster_public_profiles')
           .select('elo,piece_style')
-          .eq('username', opponentUsername)
+          .ilike('username', String(opponentUsername).trim())
           .maybeSingle();
         const opponentEloEl = onlineSide === 'w' ? topEloEl : bottomEloEl;
         if (data) {
@@ -7035,13 +7035,14 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Fixed private-room joining to use the signed-in player's account ID.</li>
       <li>Owner tag grants now support the full badge list, while keeping Founder reserved for the Owner. Added an Owner sign-out button.</li>
       <li>Move-quality grades now appear live on the destination square after every move, with the full label visible during play (no Game Review needed).</li>
+      <li>Fixed online piece-skin syncing for Ember, Ocean, Toxic and Prism Crystal, and made opponent skin lookup case-insensitive.</li>
     </ul>
     <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-live-move-quality-labels-7';
+  const version = '2026-12-13-piece-skin-sync-fix-8';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
