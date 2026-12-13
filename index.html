@@ -7303,8 +7303,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           .eq('status', 'waiting')
           .is('black_player', null)
           .neq('white_player', onlineAuthUid || MY_PLAYER_UID)
-          .lt('white_player', onlineAuthUid || MY_PLAYER_UID)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false })
           .limit(1);
         if (error) throw error;
         if (!rooms || !rooms.length) return false;
@@ -7565,6 +7564,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
        <li><strong>Mobile layout:</strong> removed the floating bottom overlay on phones. The sidebar tabs now stay in normal page flow, with a separate scrollable panel and safe-area spacing so the board, controls, and tabs cannot cover one another.</li>
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
+       <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter that could stop players finding each other. Quick Match now checks the newest available waiting room, while the database only allows signed-in players to create, join, and update rooms.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
        <li><strong>Your cosmetics stay yours:</strong> in online matches, your pieces show your equipped skin and your opponent's pieces show theirs.</li>
@@ -7576,7 +7576,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-mobile-layout-flow-18';
+  const version = '2026-12-13-online-matchmaking-security-19';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
