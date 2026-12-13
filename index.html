@@ -4345,6 +4345,29 @@ if ("serviceWorker" in navigator) {
     if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner verified. Secure tag management is enabled.';
     return client;
   }
+  // Restore the Supabase owner session after a page refresh so the owner
+  // remains authorized to use the mod menu without signing in every time.
+  const restoreOwnerSessionTimer = setInterval(async () => {
+    const client = window.gmSupabase;
+    if (!client) return;
+    clearInterval(restoreOwnerSessionTimer);
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (data && data.session) {
+        await verifyGrandmasterOwner();
+        if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner session restored. Mod menu unlocked.';
+      } else {
+        gmOwnerVerified = false;
+        updateOwnerButtonVisibility();
+      }
+    } catch (e) {
+      gmOwnerVerified = false;
+      updateOwnerButtonVisibility();
+      if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner session needs sign-in: ' + (e.message || 'Please sign in again.');
+    }
+  }, 250);
+
   const ownerLoginBtn = document.getElementById('gm-owner-login');
   if (ownerLoginBtn) ownerLoginBtn.addEventListener('click', async () => {
     const client = window.gmSupabase;
