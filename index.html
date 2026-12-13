@@ -5447,6 +5447,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       stopMatchmaking();
       onlineRoomCode = room.room_code;
       onlineSide = side;
+      // Match chess.com orientation: the side playing Black sees Black at the bottom.
+      flipped = side === 'b';
       modeSelect.value = 'pvp';
       initGame();
       if (room.fen) {
@@ -5583,6 +5585,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      flipped = false;
       roomDisplay.textContent = '';
       setOnlineControls(false);
       modeSelect.value = 'pvp';
