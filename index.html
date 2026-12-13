@@ -5830,6 +5830,44 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
   }, 250);
 
+  // Restore the equipped cosmetic on every page load, including bot games.
+  // The prior restore lived only inside owner-menu verification, so a player
+  // could enter a game before the cloud skin was copied into myProfile.
+  const restorePieceStyleTimer = setInterval(async () => {
+    const client = window.gmSupabase;
+    if (!client) return;
+    clearInterval(restorePieceStyleTimer);
+    try {
+      let profileQuery = client.from('grandmaster_public_profiles').select('piece_style');
+      let matchedBy = '';
+      const { data: authResult } = await client.auth.getUser();
+      if (authResult && authResult.user && authResult.user.id) {
+        profileQuery = profileQuery.eq('user_id', authResult.user.id);
+        matchedBy = 'authenticated user';
+      } else {
+        const profileUsername = String(activeAccountUsername || myProfile.username || '').trim();
+        if (!profileUsername || profileUsername.toLowerCase() === 'player') return;
+        profileQuery = profileQuery.ilike('username', profileUsername);
+        matchedBy = 'active username';
+      }
+      const { data, error } = await profileQuery.maybeSingle();
+      if (error) throw error;
+      const cloudStyle = String(data && data.piece_style || '').toLowerCase();
+      if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) return;
+      if (myProfile.pieceStyle !== cloudStyle) {
+        myProfile.pieceStyle = cloudStyle;
+        if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
+        if (!myProfile.ownedPieceStyles.includes(cloudStyle)) myProfile.ownedPieceStyles.push(cloudStyle);
+        savePlayerProfile();
+        renderBoard();
+        renderPieceShop();
+      }
+      console.info('Grandmaster equipped piece skin restored:', cloudStyle, '(' + matchedBy + ')');
+    } catch (skinRestoreError) {
+      console.warn('Automatic cloud piece skin restore failed:', skinRestoreError);
+    }
+  }, 350);
+
   const ownerLogoutBtn = document.getElementById('gm-owner-logout');
   if (ownerLogoutBtn) ownerLogoutBtn.addEventListener('click', async () => {
     resetOwnerAdminMods();
