@@ -1251,11 +1251,12 @@ if ("serviceWorker" in navigator) {
       <button type="button" id="close-admin-btn" style="padding:4px 10px;min-height:32px;">&#10005;</button>
     </div>
     <div id="admin-login-panel" style="display:flex;flex-direction:column;gap:9px;">
-      <input id="gm-admin-login-email" type="email" autocomplete="username" placeholder="Admin email" style="width:100%;padding:10px;">
+      <input id="gm-admin-login-email" type="text" autocomplete="username" placeholder="Admin chess username (or old email)" style="width:100%;padding:10px;">
+      <input id="gm-admin-link-username" type="text" autocomplete="off" maxlength="18" placeholder="First-time setup only: link your chess username" style="width:100%;padding:10px;">
       <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Admin password" style="width:100%;padding:10px;">
       <button type="button" id="gm-admin-signin" style="border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
       <button type="button" class="gm-open-password-reset" data-email-input="gm-admin-login-email" style="font-size:12px;">Forgot Admin password?</button>
-      <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the designated Admin account. Only the Owner can grant or remove Admin access.</div>
+      <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">For first-time setup, sign in with the old Admin email and enter a chess username above. After linking, use that username to sign in. Only the Owner can grant or remove Admin access.</div>
     </div>
     <div id="admin-tools-panel" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
       <div style="font-size:12px;color:#7dd3fc;font-weight:700;">RESTRICTED ADMIN TOOLS</div>
@@ -1285,7 +1286,7 @@ if ("serviceWorker" in navigator) {
       <div id="owner-tools-panel" class="hidden">
       <div class="tag-giver-box" style="border-color:#38bdf8;">
         <span style="font-size:12px;font-weight:800;color:#7dd3fc;">&#128100; ADMIN ACCOUNT ACCESS</span>
-        <input id="gm-admin-email" type="email" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;">
+        <input id="gm-admin-email" type="text" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;">
         <div style="display:flex;gap:8px;">
           <button type="button" id="gm-grant-admin" style="flex:1;border-color:#38bdf8;color:#7dd3fc;">Grant Admin</button>
           <button type="button" id="gm-revoke-admin" style="flex:1;border-color:#ff5252;color:#ff8a80;">Remove Admin</button>
@@ -4664,6 +4665,13 @@ if ("serviceWorker" in navigator) {
       const result = await client.auth.signInWithPassword({ email: loginEmail, password });
       if (result.error) throw result.error;
       await verifyGrandmasterAdmin();
+      const linkUsername = document.getElementById('gm-admin-link-username').value.trim().replace(/^@+/, '');
+      if (linkUsername) {
+        const { error: linkError } = await client.rpc('register_grandmaster_player', { p_username: linkUsername });
+        if (linkError) throw linkError;
+        adminAuthStatus.textContent = 'Admin verified and linked to @' + linkUsername + '. Next time, sign in with that username.';
+        document.getElementById('gm-admin-link-username').value = '';
+      }
       document.getElementById('gm-admin-login-password').value = '';
     } catch (e) {
       gmAdminVerified = false;
