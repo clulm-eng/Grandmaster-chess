@@ -1252,13 +1252,23 @@ if ("serviceWorker" in navigator) {
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div class="tag-giver-box">
         <span style="font-size:12px; font-weight:800; color:#ffd700;">&#127991; OWNER BADGES &amp; TAGS</span>
-        <div class="tag-preset-grid" id="owner-tag-presets">
-          <button type="button" class="tag-preset-btn" data-tag="OWNER" data-color="#ffd700" style="border-color:#ffd700; color:#ffd700;">&#128081; Owner</button>
-          <button type="button" class="tag-preset-btn" data-tag="DEV" data-color="#ef4444" style="border-color:#ef4444; color:#fca5a5;">&#128187; Dev</button>
-          <button type="button" class="tag-preset-btn" data-tag="GRANDMASTER" data-color="#f59e0b" style="border-color:#f59e0b; color:#fcd34d;">&#9812; Grandmaster</button>
-          <button type="button" class="tag-preset-btn" data-tag="VIP" data-color="#22c55e" style="border-color:#22c55e; color:#86efac;">&#11088; VIP</button>
-          <button type="button" class="tag-preset-btn" data-tag="MOD" data-color="#06b6d4" style="border-color:#06b6d4; color:#67e8f9;">&#128737; Mod</button>
-          <button type="button" class="tag-preset-btn" data-tag="WORLD CHAMP" data-color="#ec4899" style="border-color:#ec4899; color:#f9a8d4;">&#127942; World Champ</button>
+        <div style="display:grid;gap:8px;margin-top:8px;">
+          <input id="gm-owner-email" type="email" autocomplete="username" placeholder="Owner email" style="width:100%;padding:10px;">
+          <input id="gm-owner-password" type="password" autocomplete="current-password" placeholder="Owner password" style="width:100%;padding:10px;">
+          <button type="button" id="gm-owner-login">Sign in to secure owner tools</button>
+          <div id="gm-owner-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the Supabase owner account created for this project.</div>
+          <div style="height:1px;background:var(--border);margin:4px 0;"></div>
+          <input id="gm-tag-username" type="text" maxlength="18" placeholder="Player's exact chess username" style="width:100%;padding:10px;">
+          <select id="gm-tag-choice" style="width:100%;padding:10px;">
+            <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option>
+            <option value="VIP">VIP</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
+            <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option>
+          </select>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="gm-grant-tag" style="flex:1;">Grant tag</button>
+            <button type="button" id="gm-remove-tag" style="flex:1;border-color:#ff5252;color:#ff8a80;">Remove tag</button>
+          </div>
+          <div id="gm-tag-status" style="font-size:12px;color:var(--text-muted);">Tags are stored online and follow the player's username.</div>
         </div>
       </div>
 
@@ -3919,6 +3929,21 @@ if ("serviceWorker" in navigator) {
     }
   }
 
+  async function refreshRemotePlayerTags() {
+    const client = window.gmSupabase;
+    if (!client || !myProfile.username) return;
+    const { data, error } = await client.from('grandmaster_player_tags').select('tag').eq('username', myProfile.username.trim().toLowerCase());
+    if (error) return;
+    if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
+    const remoteTags = (data || []).map(row => ({ tag: row.tag.toUpperCase(), color: ({
+      'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
+      'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+    })[row.tag.toUpperCase()] || '#ffd700' }));
+    const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
+    myProfile.grantedTags = [...localOnly, ...remoteTags.filter(rt => !localOnly.some(lt => lt.tag === rt.tag))];
+    renderUnlockedSpecialTags();
+  }
+
   function updateProfilePreview() {
     const u = (profileUsernameInput.value || 'player').trim().replace(/^@+/, '') || 'player';
     const n = (profileNameInput.value || 'You').trim() || 'You';
@@ -3977,6 +4002,12 @@ if ("serviceWorker" in navigator) {
       profileTagInput.value = myProfile.tag;
       profileColorInput.value = myProfile.tagColor;
       checkAndAwardGrandmasterTag(false);
+      refreshRemotePlayerTags().then(() => {
+        if (!profileBackdrop.classList.contains('hidden')) {
+          profileTagInput.value = myProfile.tag;
+          profileColorInput.value = myProfile.tagColor;
+        }
+      });
       renderUnlockedSpecialTags();
       profileTagInput.value = myProfile.tag;
       profileColorInput.value = myProfile.tagColor;
@@ -3997,7 +4028,8 @@ if ("serviceWorker" in navigator) {
       const selectedTag = (profileTagInput.value || 'PLAYER').trim().toUpperCase();
       const selectedBadge = selectedTag === 'PLAYER'
         ? { tag: 'PLAYER', color: '#38bdf8' }
-        : ELO_BADGES.find(b => b.tag === selectedTag && Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo);
+        : (ELO_BADGES.find(b => b.tag === selectedTag && Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo)
+          || (myProfile.grantedTags || []).find(t => (t.tag || '').toUpperCase() === selectedTag));
       myProfile.username = cleanUsername;
       myProfile.name = cleanName;
       myProfile.tag = selectedBadge ? selectedBadge.tag : 'PLAYER';
@@ -4296,20 +4328,55 @@ if ("serviceWorker" in navigator) {
   if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => { if (ownerUnlocked) ownerBackdrop.classList.remove('hidden'); });
   if (closeOwnerBtn) closeOwnerBtn.addEventListener('click', () => ownerBackdrop.classList.add('hidden'));
 
-  document.querySelectorAll('#owner-tag-presets .tag-preset-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!ownerUnlocked) return;
-      const tagText = btn.getAttribute('data-tag');
-      const tagColor = btn.getAttribute('data-color');
-      myProfile.tag = tagText;
-      myProfile.tagColor = tagColor;
-      if (!myProfile.grantedTags.some(t => t.tag === tagText)) myProfile.grantedTags.push({ tag: tagText, color: tagColor });
-      savePlayerProfile();
-      updatePlayerBars();
-      renderGlobalLeaderboard();
-      sfx.check();
-    });
+  const ownerAuthStatus = document.getElementById('gm-owner-auth-status');
+  const tagStatus = document.getElementById('gm-tag-status');
+  let gmOwnerVerified = false;
+  async function verifyGrandmasterOwner() {
+    const client = window.gmSupabase;
+    if (!client) throw new Error('Secure connection is still loading. Reopen the panel in a moment.');
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) throw new Error('Please sign in with the owner email and password.');
+    const { data, error } = await client.rpc('is_grandmaster_owner');
+    if (error || data !== true) throw new Error('This Supabase account is not authorized as the owner.');
+    gmOwnerVerified = true;
+    if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner verified. Secure tag management is enabled.';
+    return client;
+  }
+  const ownerLoginBtn = document.getElementById('gm-owner-login');
+  if (ownerLoginBtn) ownerLoginBtn.addEventListener('click', async () => {
+    const client = window.gmSupabase;
+    const email = document.getElementById('gm-owner-email').value.trim();
+    const password = document.getElementById('gm-owner-password').value;
+    if (!client) { ownerAuthStatus.textContent = 'Secure connection is loading. Try again shortly.'; return; }
+    if (!email || !password) { ownerAuthStatus.textContent = 'Enter the owner email and password.'; return; }
+    ownerLoginBtn.disabled = true;
+    try {
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await verifyGrandmasterOwner();
+      document.getElementById('gm-owner-password').value = '';
+    } catch (e) {
+      gmOwnerVerified = false;
+      ownerAuthStatus.textContent = e.message || 'Owner sign-in failed.';
+    } finally { ownerLoginBtn.disabled = false; }
   });
+  async function changeRemotePlayerTag(remove) {
+    const username = document.getElementById('gm-tag-username').value.trim().replace(/^@+/, '').slice(0,18);
+    const tag = document.getElementById('gm-tag-choice').value;
+    if (!username) { tagStatus.textContent = 'Enter the player username first.'; return; }
+    try {
+      const client = await verifyGrandmasterOwner();
+      const rpcName = remove ? 'remove_player_tag' : 'grant_player_tag';
+      const { error } = await client.rpc(rpcName, { p_username: username, p_tag: tag });
+      if (error) throw error;
+      tagStatus.textContent = remove ? tag + ' removed from @' + username + '.' : tag + ' granted to @' + username + '.';
+      if ((myProfile.username || '').toLowerCase() === username.toLowerCase()) await refreshRemotePlayerTags();
+    } catch (e) { tagStatus.textContent = e.message || 'Tag update failed.'; }
+  }
+  const grantTagBtn = document.getElementById('gm-grant-tag');
+  const removeTagBtn = document.getElementById('gm-remove-tag');
+  if (grantTagBtn) grantTagBtn.addEventListener('click', () => changeRemotePlayerTag(false));
+  if (removeTagBtn) removeTagBtn.addEventListener('click', () => changeRemotePlayerTag(true));
 
   document.getElementById('mod-godmode').addEventListener('click', () => {
     mods.godMode = !mods.godMode;
@@ -4820,6 +4887,7 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+window.gmSupabase = supabaseClient;
 
 console.log("Grandmaster Chess multiplayer connection loaded!");
 </script>
