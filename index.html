@@ -1336,57 +1336,77 @@ table { max-width: 100%; }
     button:not(.square):not(.piece):not(.sidebar-tab-btn) { padding: 8px 9px; }
   }
 
-/* Mobile-first sidebar dock: tabs and selected panel stay reachable below the board. */
+/* Mobile sidebar dock: keep the panel and tab buttons in separate, non-overlapping rows. */
 @media (max-width: 700px) {
-  body { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(42vh + 28px + env(safe-area-inset-bottom)); }
   .sidebar-workspace {
     position: fixed !important;
-    left: 8px; right: 8px;
+    left: 8px;
+    right: 8px;
     bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 1200;
     display: flex !important;
-    flex-direction: column-reverse !important;
-    gap: 6px !important;
-    max-height: 42vh;
-    padding: 7px;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    height: auto;
+    max-height: 38vh;
+    min-height: 0 !important;
+    padding: 8px;
     border: 1px solid rgba(170,185,210,.24);
     border-radius: 16px;
-    background: rgba(15,21,31,.97);
+    background: rgba(15,21,31,.98);
     box-shadow: 0 12px 38px rgba(0,0,0,.55);
     backdrop-filter: blur(16px);
   }
+  .sidebar-tab-content {
+    order: 1;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100%;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
   .sidebar-tabs {
     order: 2;
-    flex: 0 0 auto;
-    display: grid;
+    display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    align-items: stretch;
+    flex: 0 0 56px !important;
     width: 100%;
-    padding: 8px;
-    border-radius: 13px;
+    min-height: 56px;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 5px;
+    overflow: visible !important;
   }
   .sidebar-tab-btn {
+    display: flex !important;
+    flex: none !important;
     width: 100%;
     min-width: 0;
-    min-height: 62px;
-    padding: 8px 5px;
-    display: flex;
+    min-height: 46px;
+    height: 46px;
+    padding: 4px 2px !important;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    border-radius: 11px;
+    gap: 3px;
+    white-space: nowrap;
+    overflow: hidden;
   }
-  .sidebar-tab-btn .tab-icon { font-size: 22px; line-height: 1.1; }
-  .sidebar-tab-btn .tab-label { font-size: 11px; line-height: 1.2; white-space: nowrap; }
-  .sidebar-tab-content { order:1; min-height:0; max-height:calc(42vh - 68px); overflow:hidden; }
+  .sidebar-tab-btn .tab-icon { font-size: 19px; line-height: 1; }
+  .sidebar-tab-btn .tab-label { font-size: 10px; line-height: 1.1; }
   .history-container, .chat-panel, #index-panel, #shop-panel {
-    min-height:0 !important; max-height:calc(42vh - 72px) !important;
-    overflow-y:auto !important; overscroll-behavior:contain;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
   }
-  #index-panel, #shop-panel { padding:9px !important; }
-  .gm-cosmetic-card { min-width:0 !important; }
-  .gm-cosmetic-preview { min-height:58px; display:flex; align-items:center; justify-content:center; }
+  #index-panel, #shop-panel { padding: 9px !important; }
+  .gm-cosmetic-card { min-width: 0 !important; }
+  .gm-cosmetic-preview { min-height: 58px; display: flex; align-items: center; justify-content: center; }
 }
 @media (min-width: 701px) {
   .sidebar-workspace { min-height:260px; }
