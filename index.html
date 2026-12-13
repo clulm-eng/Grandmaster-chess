@@ -4564,7 +4564,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         ((boardOnlineSide === 'w' && piece.color === 'b') ||
          (boardOnlineSide === 'b' && piece.color === 'w'));
       // Bots always use the default Classic skin; the human keeps their equipped skin.
-      const botColor = flipped ? 'w' : 'b';
+      const botColor = 'b'; // The engine always plays Black; flipping only changes board orientation.
       const isBotPiece = isAIEnabled() && !window.gmBoardOnlineActive && piece.color === botColor;
       // Online opponents use their own equipped skin; offline bots are always Classic.
       const style = String(
@@ -7205,7 +7205,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
-       <li><strong>Bot Classic skins:</strong> every chess bot now uses the Classic piece skin, no matter which cosmetic you have equipped.</li>
+       <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
        <li><strong>Your cosmetics stay yours:</strong> in online matches, your pieces show your equipped skin and your opponent's pieces show theirs.</li>
        <li>Kept existing cosmetic effects and online player skin separation intact.</li>
        <li>Previous updates: repaired Owner/Admin mods and online syncing, improved badge grants, and fixed equipped-skin restoration and shop previews.</li>
@@ -7215,7 +7215,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-bot-classic-skin-update-12';
+  const version = '2026-12-13-bot-classic-skin-color-fix-13';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
