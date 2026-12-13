@@ -2370,7 +2370,8 @@ if ("serviceWorker" in navigator) {
 
     isInCheck(color) {
       if (ownerUnlocked && mods.royalShield && color === getGrandmasterModPlayerColor()) return false;
-      if (ownerUnlocked && mods.godMode && color === getGrandmasterModPlayerColor()) return false;
+      if (hasGrandmasterModAccess() && mods.royalShield && color === getGrandmasterModPlayerColor()) return false;
+      if (hasGrandmasterModAccess() && mods.godMode && color === getGrandmasterModPlayerColor()) return false;
       const k = this.findKing(color);
       if (!k) return false;
       return this.isSquareAttacked(k.r, k.c, color === 'w' ? 'b' : 'w');
@@ -2378,7 +2379,7 @@ if ("serviceWorker" in navigator) {
 
     generatePseudoMoves(color) {
       const moves = [];
-      if ((ownerUnlocked || gmAdminVerified) && mods.freezeOpponent && color === getGrandmasterModOpponentColor()) return moves;
+      if (hasGrandmasterModAccess() && mods.freezeOpponent && color === getGrandmasterModOpponentColor()) return moves;
       const enemy = color === 'w' ? 'b' : 'w';
 
       for (let r = 0; r < 8; r++) {
@@ -2408,14 +2409,14 @@ if ("serviceWorker" in navigator) {
               if (!this.inBounds(r1, nc)) continue;
               const target = this.board[r1][nc];
               if (target && target.color === enemy) {
-                if (ownerUnlocked && mods.royalShield && target.color === getGrandmasterModPlayerColor()) continue;
+                if (hasGrandmasterModAccess() && mods.royalShield && target.color === getGrandmasterModPlayerColor()) continue;
                 if (r1 === promoRow) {
                   for (const promo of ['Q', 'R', 'B', 'N']) moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, promo });
                 } else {
                   moves.push({ fromR: r, fromC: c, toR: r1, toC: nc });
                 }
               } else if (this.epTarget && this.epTarget.r === r1 && this.epTarget.c === nc &&
-                         !(ownerUnlocked && mods.royalShield && this.board[r][nc] && this.board[r][nc].color === getGrandmasterModPlayerColor())) {
+                         !(hasGrandmasterModAccess() && mods.royalShield && this.board[r][nc] && this.board[r][nc].color === getGrandmasterModPlayerColor())) {
                 moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, enPassant: true });
               }
             }
@@ -2426,7 +2427,7 @@ if ("serviceWorker" in navigator) {
               if (!this.inBounds(nr, nc)) continue;
               const target = this.board[nr][nc];
               if (!target || target.color === enemy) {
-                if (target && ownerUnlocked && mods.royalShield && target.color === getGrandmasterModPlayerColor()) continue;
+                if (target && hasGrandmasterModAccess() && mods.royalShield && target.color === getGrandmasterModPlayerColor()) continue;
                 moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
               }
             }
@@ -2441,7 +2442,7 @@ if ("serviceWorker" in navigator) {
                 if (!target) {
                   moves.push({ fromR: r, fromC: c, toR: sr, toC: sc });
                 } else {
-                  if (target.color === enemy && !(ownerUnlocked && mods.royalShield && target.color === getGrandmasterModPlayerColor())) {
+                  if (target.color === enemy && !(hasGrandmasterModAccess() && mods.royalShield && target.color === getGrandmasterModPlayerColor())) {
                     moves.push({ fromR: r, fromC: c, toR: sr, toC: sc });
                   }
                   break;
@@ -2456,7 +2457,7 @@ if ("serviceWorker" in navigator) {
                 const nr = r + dr, nc = c + dc;
                 if (!this.inBounds(nr, nc)) continue;
                 const target = this.board[nr][nc];
-                if (!target || (target.color === enemy && !(ownerUnlocked && mods.royalShield && target.color === getGrandmasterModPlayerColor()))) {
+                if (!target || (target.color === enemy && !(hasGrandmasterModAccess() && mods.royalShield && target.color === getGrandmasterModPlayerColor()))) {
                   moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
                 }
               }
@@ -2575,7 +2576,7 @@ if ("serviceWorker" in navigator) {
         // Owner God Mode protects the White king from being captured.
         // Filter the capture before simulating the move so the king can never
         // disappear from the board, including captures by every piece type.
-        if (ownerUnlocked && mods.godMode && color === getGrandmasterModOpponentColor()) {
+        if (hasGrandmasterModAccess() && mods.godMode && color === getGrandmasterModOpponentColor()) {
           const target = this.board[m.toR][m.toC];
           if (target && target.color === getGrandmasterModPlayerColor() && target.type === 'K') continue;
         }
@@ -2833,10 +2834,31 @@ if ("serviceWorker" in navigator) {
   // immediately generates legal moves, which consult the owner/mod settings.
   let ownerUnlocked = false;
   let gmAdminVerified = false;
+  let gmRoomMods = null;
   function getGrandmasterModPlayerColor() {
+    if (gmRoomMods && (gmRoomMods.owner_color === 'w' || gmRoomMods.owner_color === 'b')) return gmRoomMods.owner_color;
     try { return window.gmOnlineSide && window.gmOnlineSide() === 'b' ? 'b' : 'w'; } catch (_) { return 'w'; }
   }
   function getGrandmasterModOpponentColor() { return getGrandmasterModPlayerColor() === 'w' ? 'b' : 'w'; }
+  function hasGrandmasterModAccess() { return !!ownerUnlocked || !!gmAdminVerified || !!(gmRoomMods && gmRoomMods.enabled === true); }
+  function applyGrandmasterRoomMods(roomMods) {
+    const next = roomMods && roomMods.enabled === true ? {
+      enabled: true, owner_color: roomMods.owner_color === 'b' ? 'b' : 'w',
+      godMode: !!roomMods.godMode, freeMove: !!roomMods.freeMove, doubleTurn: !!roomMods.doubleTurn,
+      royalShield: !!roomMods.royalShield, freezeOpponent: !!roomMods.freezeOpponent,
+      instantPromotion: !!roomMods.instantPromotion
+    } : null;
+    const changed = JSON.stringify(gmRoomMods) !== JSON.stringify(next);
+    gmRoomMods = next;
+    if (next) {
+      mods.godMode = next.godMode; mods.freeMove = next.freeMove; mods.doubleTurn = next.doubleTurn;
+      mods.royalShield = next.royalShield; mods.freezeOpponent = next.freezeOpponent; mods.instantPromotion = next.instantPromotion;
+    } else if (!ownerUnlocked && !gmAdminVerified) {
+      mods.godMode = false; mods.freeMove = false; mods.doubleTurn = false; mods.doubleTurnUsed = false;
+      mods.royalShield = false; mods.freezeOpponent = false; mods.instantPromotion = false;
+    }
+    return changed;
+  }
   const mods = {
     godMode: false,
     freeMove: false,
@@ -3900,7 +3922,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   function endGame(message) {
     if (gameOver) return;
     // Immortal King must also block a forced Black-win result, not just checkmate detection.
-    if (ownerUnlocked && mods.godMode && (getGrandmasterModPlayerColor() === 'w' ? /black wins/i.test(message) : /white wins/i.test(message))) {
+    if (hasGrandmasterModAccess() && mods.godMode && (getGrandmasterModPlayerColor() === 'w' ? /black wins/i.test(message) : /white wins/i.test(message))) {
       gameOver = false;
       statusBanner.textContent = '♔ Immortal King is active — your King cannot lose.';
       statusBanner.classList.remove('alert');
@@ -3948,7 +3970,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       engine.turn = movingPiece.color;
       legalMovesCache = engine.getLegalMoves();
     }
-    if (ownerUnlocked && mods.godMode && engine.turn === getGrandmasterModOpponentColor() &&
+    if (hasGrandmasterModAccess() && mods.godMode && engine.turn === getGrandmasterModOpponentColor() &&
         movingPiece && movingPiece.color === getGrandmasterModOpponentColor() &&
         targetPiece && targetPiece.color === getGrandmasterModPlayerColor() && targetPiece.type === 'K') return;
     const san = engine.formatSAN(move, legalMovesCache);
@@ -3963,12 +3985,12 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     lastClassification = analysis;
 
     engine.makeMoveInternal(move);
-    if ((ownerUnlocked || gmAdminVerified) && mods.freezeOpponent && engine.turn === getGrandmasterModOpponentColor()) {
+    if (hasGrandmasterModAccess() && mods.freezeOpponent && engine.turn === getGrandmasterModOpponentColor()) {
       engine.turn = getGrandmasterModPlayerColor();
     }
     fenSnapshots.push(engine.getFEN());
 
-    if (ownerUnlocked && mods.doubleTurn && moverColor === getGrandmasterModPlayerColor() && !mods.doubleTurnUsed) {
+    if (hasGrandmasterModAccess() && mods.doubleTurn && moverColor === getGrandmasterModPlayerColor() && !mods.doubleTurnUsed) {
       mods.doubleTurnUsed = true;
       engine.turn = getGrandmasterModPlayerColor();
     } else if (moverColor === getGrandmasterModPlayerColor()) {
@@ -3983,7 +4005,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     const inCheck = engine.isInCheck(engine.turn);
     if (legalMovesCache.length === 0) {
-      if (ownerUnlocked && mods.godMode && engine.turn === getGrandmasterModPlayerColor()) {
+      if (hasGrandmasterModAccess() && mods.godMode && engine.turn === getGrandmasterModPlayerColor()) {
         engine.turn = 'b';
         legalMovesCache = engine.getLegalMoves();
         renderAll();
@@ -4942,6 +4964,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   function syncOwnerBoardAfterMod() {
     saveActiveGameState();
     if (typeof window.gmSyncOnlineBoard === 'function') window.gmSyncOnlineBoard();
+    if (typeof window.gmSyncOnlineMods === 'function') window.gmSyncOnlineMods();
   }
 
   function resetOwnerAdminMods() {
@@ -5929,13 +5952,14 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       statusBanner.textContent = '♔ Immortal King activated — your King is protected.';
     }
     legalMovesCache = engine.getLegalMoves();
-    renderAll();
+    renderAll(); syncOwnerBoardAfterMod();
   });
   document.getElementById('mod-freemove').addEventListener('click', () => {
     if (!ownerUnlocked) return;
     mods.freeMove = !mods.freeMove;
     document.getElementById('mod-freemove').classList.toggle('active', mods.freeMove);
     document.getElementById('freemove-state').textContent = mods.freeMove ? 'ON' : 'OFF';
+    syncOwnerBoardAfterMod();
   });
   document.getElementById('mod-double-turn').addEventListener('click', () => {
     if (!ownerUnlocked) return;
@@ -5943,6 +5967,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     mods.doubleTurnUsed = false;
     document.getElementById('mod-double-turn').classList.toggle('active', mods.doubleTurn);
     document.getElementById('doubleturn-state').textContent = mods.doubleTurn ? 'ON' : 'OFF';
+    syncOwnerBoardAfterMod();
   });
   document.getElementById('mod-royal-shield').addEventListener('click', () => {
     if (!ownerUnlocked) return;
@@ -5950,7 +5975,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     document.getElementById('mod-royal-shield').classList.toggle('active', mods.royalShield);
     document.getElementById('shield-state').textContent = mods.royalShield ? 'ON' : 'OFF';
     legalMovesCache = engine.getLegalMoves();
-    renderAll();
+    renderAll(); syncOwnerBoardAfterMod();
   });
   document.getElementById('mod-ai-play-for-me').addEventListener('click', () => {
     if (!ownerUnlocked || gameOver) return;
@@ -6016,6 +6041,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!ownerUnlocked) return; mods.instantPromotion = !mods.instantPromotion;
     document.getElementById('mod-instant-promotion').classList.toggle('active', mods.instantPromotion);
     document.getElementById('instant-promotion-state').textContent = mods.instantPromotion ? 'ON' : 'OFF';
+    syncOwnerBoardAfterMod();
   });
   document.getElementById('mod-teleport-king').addEventListener('click', () => {
     if (!ownerUnlocked) return; mods.teleportKing = !mods.teleportKing; selectedSq = null;
@@ -6478,6 +6504,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      const roomModsChanged = applyGrandmasterRoomMods(row.gm_mods);
+      if (roomModsChanged && (!row.fen || row.fen === engine.getFEN())) {
+        legalMovesCache = engine.getLegalMoves();
+        renderAll();
+      }
       if (row.kicked_player_id && onlineClient) {
         const { data: authData } = await onlineClient.auth.getUser();
         if (authData && authData.user && authData.user.id === row.kicked_player_id) {
@@ -6562,6 +6593,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       onlineEloSubmitStarted = false;
       onlineRoomCode = room.room_code;
       onlineSide = side;
+      applyGrandmasterRoomMods(room.gm_mods);
       // Match chess.com orientation: the side playing Black sees Black at the bottom.
       flipped = side === 'b';
       modeSelect.value = 'pvp';
@@ -6756,6 +6788,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      applyGrandmasterRoomMods(null);
       window.gmOnlinePlayerNames = null;
       flipped = false;
       roomDisplay.textContent = '';
@@ -6766,6 +6799,19 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     window.gmOnlineSide = () => onlineSide;
+    window.gmSyncOnlineMods = async function() {
+      if (!onlineRoomCode || !onlineClient || !onlineSide) return false;
+      const payload = {
+        owner_color: onlineSide, godMode: !!mods.godMode, freeMove: !!mods.freeMove,
+        doubleTurn: !!mods.doubleTurn, royalShield: !!mods.royalShield,
+        freezeOpponent: !!mods.freezeOpponent, instantPromotion: !!mods.instantPromotion
+      };
+      const { error } = await onlineClient.rpc('set_grandmaster_room_mods', { p_room_code: onlineRoomCode, p_mods: payload });
+      if (error) { showStatus('Could not sync game mods: ' + error.message); return false; }
+      applyGrandmasterRoomMods({ enabled: true, ...payload });
+      showStatus('Owner/Admin game mods synced to both players.');
+      return true;
+    };
     window.gmSyncOnlineBoard = async function() {
       if (!onlineRoomCode || !onlineClient || receivingRemoteMove) return false;
       const { error } = await onlineClient.from('chess_rooms').update({
