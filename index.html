@@ -5435,6 +5435,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
     }
 
+    async function getOnlineAuthUid() {
+      if (!onlineClient) return null;
+      const { data, error } = await onlineClient.auth.getUser();
+      if (error || !data || !data.user) return null;
+      return data.user.id;
+    }
+
     async function refreshMyOnlineElo() {
       if (!onlineClient || !activeAccountUsername) return;
       const { data, error } = await onlineClient.from('grandmaster_public_profiles')
@@ -5583,6 +5590,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function createRoom(roomType) {
       if (!onlineClient) return showStatus('Online service is still connecting. Try again in a moment.');
+      const onlineAuthUid = await getOnlineAuthUid();
       stopMatchmaking();
       showStatus('Creating room...');
       modeSelect.value = 'pvp';
@@ -5591,7 +5599,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         const code = makeRoomCode();
         const { data, error } = await onlineClient.from('chess_rooms').insert({
           room_code: code,
-          white_player: MY_PLAYER_UID,
+          white_player: onlineAuthUid || MY_PLAYER_UID,
           white_username: myProfile.username || 'Player',
           fen: engine.getFEN(),
           san_history: [],
@@ -5613,6 +5621,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function tryJoinQuickMatch() {
       if (!onlineClient || onlineSide !== 'w' || !onlineRoomCode || matchmakingBusy) return false;
+      const onlineAuthUid = await getOnlineAuthUid();
       matchmakingBusy = true;
       try {
         const { data: rooms, error } = await onlineClient.from('chess_rooms')
@@ -5630,7 +5639,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         const candidate = rooms[0];
         const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
           .update({
-            black_player: MY_PLAYER_UID,
+            black_player: onlineAuthUid || MY_PLAYER_UID,
             black_username: myProfile.username || 'Player',
             status: 'playing'
           })
@@ -5664,6 +5673,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function joinRoom() {
       if (!onlineClient) return showStatus('Online service is still connecting. Try again in a moment.');
+      const onlineAuthUid = await getOnlineAuthUid();
       const code = panel.querySelector('#gm-code').value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) return showStatus('Enter a valid 6-character room code.');
       showStatus('Joining room...');
@@ -5690,7 +5700,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function leaveOnlineGame() {
       stopMatchmaking();
       onlineEloSubmitStarted = false;
-      onlineEloFinalizeHandler = null;
       if (onlineRoomCode && onlineClient) {
         await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
       }
