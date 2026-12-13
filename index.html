@@ -1649,7 +1649,7 @@ if ("serviceWorker" in navigator) {
           <div style="height:1px;background:var(--border);margin:4px 0;"></div>
           <input id="gm-tag-username" type="text" maxlength="18" placeholder="Player's exact chess username" style="width:100%;padding:10px;">
           <select id="gm-tag-choice" style="width:100%;padding:10px;">
-            <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option>
+            <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option><option value="GALAXY PIECES">Galaxy Pieces</option>
             <option value="VIP">VIP / Gold Pieces</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
             <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option><option value="Stalemate">Stalemate</option>
           </select>
@@ -4345,6 +4345,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           else if (pieceStyle === 'emerald') { pieceDiv.style.filter = 'sepia(.7) saturate(4) hue-rotate(75deg) brightness(1.08) drop-shadow(0 0 7px #34d399) drop-shadow(0 0 13px #047857)'; }
           else if (pieceStyle === 'amethyst') { pieceDiv.style.filter = 'sepia(.7) saturate(4) hue-rotate(245deg) brightness(1.1) drop-shadow(0 0 7px #c084fc) drop-shadow(0 0 13px #7e22ce)'; }
           else if (pieceStyle === 'galaxy') { pieceDiv.style.filter = 'saturate(2.4) hue-rotate(255deg) brightness(1.18) drop-shadow(0 0 4px #c4b5fd) drop-shadow(0 0 10px #6366f1) drop-shadow(0 0 16px #db2777)'; }
+          else if (pieceStyle === 'diamond') { pieceDiv.style.filter = 'saturate(.25) brightness(1.65) contrast(1.15) drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 8px #bae6fd) drop-shadow(0 0 14px #38bdf8)'; }
           sq.appendChild(pieceDiv);
         }
 
@@ -4792,7 +4793,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     {id:'ruby',name:'Ruby',price:1100,icon:'♦️',desc:'Deep red gemstone glow'},
     {id:'emerald',name:'Emerald',price:1300,icon:'💚',desc:'Brilliant emerald-green shine'},
     {id:'amethyst',name:'Amethyst',price:1600,icon:'💜',desc:'Royal purple crystal aura'},
-    {id:'galaxy',name:'Galaxy',price:2000,icon:'🌌',desc:'Cosmic violet and pink glow'}
+    {id:'galaxy',name:'Galaxy',ownerOnly:true,icon:'🌌',desc:'Owner-exclusive cosmic violet and pink glow'},
+    {id:'diamond',name:'Diamond',price:2000,icon:'💎',desc:'Brilliant icy diamond shine'}
   ];
   function renderPieceShop() {
     const shopTargets = [
@@ -4803,12 +4805,19 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
     if (!myProfile.ownedPieceStyles.includes('classic')) myProfile.ownedPieceStyles.unshift('classic');
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
-    const hasOwnerGoldAccess = (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'VIP');
+    const hasOwnerGoldAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'VIP');
+    const hasGalaxyAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'GALAXY PIECES');
     if (!hasOwnerGoldAccess) {
       myProfile.ownedPieceStyles = myProfile.ownedPieceStyles.filter(id => id !== 'royal');
       if (myProfile.pieceStyle === 'royal') myProfile.pieceStyle = 'classic';
     } else if (!myProfile.ownedPieceStyles.includes('royal')) {
       myProfile.ownedPieceStyles.push('royal');
+    }
+    if (!hasGalaxyAccess) {
+      myProfile.ownedPieceStyles = myProfile.ownedPieceStyles.filter(id => id !== 'galaxy');
+      if (myProfile.pieceStyle === 'galaxy') myProfile.pieceStyle = 'classic';
+    } else if (!myProfile.ownedPieceStyles.includes('galaxy')) {
+      myProfile.ownedPieceStyles.push('galaxy');
     }
     shopTargets.forEach(({list, balance, status}) => {
     if (balance) balance.textContent = 'Peak Elo: ' + peakElo;
@@ -4816,19 +4825,20 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     PIECE_SHOP_ITEMS.forEach(item => {
       const owned = myProfile.ownedPieceStyles.includes(item.id);
       const active = (myProfile.pieceStyle || 'classic') === item.id;
-      const eligible = item.ownerOnly ? hasOwnerGoldAccess : peakElo >= item.price;
+      const eligible = item.id === 'galaxy' ? hasGalaxyAccess : item.ownerOnly ? hasOwnerGoldAccess : peakElo >= item.price;
       const card = document.createElement('div');
       card.style.cssText = 'background:#202938;border:1px solid '+(active?'#facc15':'#475569')+';border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0;';
       const preview = document.createElement('div');
       preview.textContent = item.icon + '  ♚ ♕ ♜';
-      preview.style.cssText = 'font-size:23px;text-align:center;color:#f8fafc;text-shadow:0 0 8px '+(item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':'transparent')+';';
+      preview.style.cssText = 'font-size:23px;text-align:center;color:#f8fafc;text-shadow:0 0 8px '+(item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':item.id==='galaxy'?'#a78bfa':item.id==='diamond'?'#bae6fd':'transparent')+';';
       const name = document.createElement('strong'); name.textContent = item.name; name.style.fontSize='12px';
       const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;color:#cbd5e1;min-height:25px;';
       const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:6px;';
       btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : item.ownerOnly ? 'Only Owner can grant' : eligible ? 'Unlock · ' + item.price + ' Elo' : 'Requires ' + item.price + ' Elo';
       btn.disabled = active || (!owned && (!eligible || item.ownerOnly));
       btn.addEventListener('click', () => {
-        if (item.ownerOnly && !hasOwnerGoldAccess) { if(status)status.textContent='Only the Owner can grant Royal Gold pieces.'; return; }
+        if (item.id === 'galaxy' && !hasGalaxyAccess) { if(status)status.textContent='Galaxy pieces can only be granted by the Owner.'; return; }
+        if (item.ownerOnly && !eligible) { if(status)status.textContent='Only the Owner can grant '+item.name+' pieces.'; return; }
         if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
         const currentPeakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
         if (currentPeakElo < item.price) { if(status)status.textContent='Reach '+item.price+' Elo to unlock '+item.name+'. Your Elo will not be spent.'; return; }
@@ -4852,7 +4862,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!piecesEl || !tagsEl || !themesEl || !extrasEl) return;
     const peak = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
     const owned = Array.isArray(myProfile.ownedPieceStyles) ? myProfile.ownedPieceStyles : ['classic'];
-    const ownerAccess = (myProfile.grantedTags || []).some(t => t && String(t.tag || '').toUpperCase() === 'VIP');
+    const ownerAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(t => t && String(t.tag || '').toUpperCase() === 'VIP');
+    const galaxyAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(t => t && String(t.tag || '').toUpperCase() === 'GALAXY PIECES');
     const heading = (label) => {
       const h = document.createElement('div');
       h.textContent = label;
@@ -4876,9 +4887,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     piecesEl.replaceChildren(heading('♟ PIECE SKINS'));
     grid(piecesEl);
     PIECE_SHOP_ITEMS.forEach(item => {
-      const unlocked = item.id === 'classic' || owned.includes(item.id) || (item.id === 'royal' && ownerAccess);
+      const unlocked = item.id === 'classic' || owned.includes(item.id) || (item.id === 'royal' && ownerAccess) || (item.id === 'galaxy' && galaxyAccess);
       const requirement = item.ownerOnly ? 'Owner-granted VIP access' : (item.price ? 'Reach '+item.price+' peak Elo' : 'Available to everyone');
-      card(piecesEl,item.name,requirement,item.icon,unlocked,item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':'#e5e7eb');
+      card(piecesEl,item.name,requirement,item.icon,unlocked,item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':item.id==='galaxy'?'#a78bfa':item.id==='diamond'?'#bae6fd':'#e5e7eb');
     });
 
     tagsEl.replaceChildren(heading('🏅 TAGS & BADGES'));
