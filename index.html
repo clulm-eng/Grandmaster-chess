@@ -3872,6 +3872,14 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       applyBadgeStyle(botTagEl, oppTag, oppTagColor);
     }
 
+    // Keep real online player names after every board re-render/move.
+    if (window.gmOnlinePlayerNames) {
+      document.getElementById('top-name').textContent = window.gmOnlinePlayerNames.top;
+      document.getElementById('bottom-name').textContent = window.gmOnlinePlayerNames.bottom;
+      applyBadgeStyle(topTagEl, window.gmOnlinePlayerNames.topTag, window.gmOnlinePlayerNames.topColor);
+      applyBadgeStyle(botTagEl, window.gmOnlinePlayerNames.bottomTag, window.gmOnlinePlayerNames.bottomColor);
+    }
+
     const topClock = document.getElementById('top-clock');
     const botClock = document.getElementById('bottom-clock');
     topClock.textContent = formatClock(topColor === 'w' ? whiteTime : blackTime);
@@ -5827,17 +5835,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const bottomTagEl = document.getElementById('bottom-tag');
       const topEloEl = document.getElementById('top-elo');
       const bottomEloEl = document.getElementById('bottom-elo');
-      if (onlineSide === 'w') {
-        if (topNameEl) topNameEl.textContent = opponentName;
-        if (bottomNameEl) bottomNameEl.textContent = myName;
-        if (topTagEl) topTagEl.textContent = 'OPPONENT';
-        if (bottomTagEl) bottomTagEl.textContent = 'YOU';
-      } else {
-        if (topNameEl) topNameEl.textContent = myName;
-        if (bottomNameEl) bottomNameEl.textContent = opponentName;
-        if (topTagEl) topTagEl.textContent = 'YOU';
-        if (bottomTagEl) bottomTagEl.textContent = 'OPPONENT';
-      }
+      window.gmOnlinePlayerNames = onlineSide === 'w'
+        ? { top: opponentName, bottom: myName, topTag: 'OPPONENT', bottomTag: 'YOU', topColor: '#a855f7', bottomColor: '#38bdf8' }
+        : { top: myName, bottom: opponentName, topTag: 'YOU', bottomTag: 'OPPONENT', topColor: '#38bdf8', bottomColor: '#a855f7' };
+      if (topNameEl) topNameEl.textContent = window.gmOnlinePlayerNames.top;
+      if (bottomNameEl) bottomNameEl.textContent = window.gmOnlinePlayerNames.bottom;
+      if (topTagEl) topTagEl.textContent = window.gmOnlinePlayerNames.topTag;
+      if (bottomTagEl) bottomTagEl.textContent = window.gmOnlinePlayerNames.bottomTag;
       const opponentUsername = onlineSide === 'w' ? room.black_username : room.white_username;
       if (opponentUsername && onlineClient) {
         const { data } = await onlineClient.from('grandmaster_public_profiles')
@@ -6101,6 +6105,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      window.gmOnlinePlayerNames = null;
       flipped = false;
       roomDisplay.textContent = '';
       setOnlineControls(false);
