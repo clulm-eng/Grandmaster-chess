@@ -6894,6 +6894,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let receivingRemoteMove = false;
     let roomChannel = null;
     let matchmakingTimer = null;
+    let roomRefreshTimer = null;
+    let matchedRoomCode = null;
     let matchmakingBusy = false;
     let onlineEloSubmitStarted = false;
 
@@ -6933,8 +6935,29 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     function stopMatchmaking() {
       if (matchmakingTimer) clearInterval(matchmakingTimer);
+      if (roomRefreshTimer) clearInterval(roomRefreshTimer);
       matchmakingTimer = null;
+      roomRefreshTimer = null;
       matchmakingBusy = false;
+    }
+
+    function startRoomRefresh() {
+      if (roomRefreshTimer) clearInterval(roomRefreshTimer);
+      roomRefreshTimer = setInterval(async () => {
+        if (!onlineClient || !onlineRoomCode) return;
+        try {
+          const { data, error } = await onlineClient.from('chess_rooms').select('*')
+            .eq('room_code', onlineRoomCode).maybeSingle();
+          if (error) throw error;
+          if (data && data.status !== 'waiting') {
+            if (roomRefreshTimer) clearInterval(roomRefreshTimer);
+            roomRefreshTimer = null;
+            await updateFromRoom(data);
+          }
+        } catch (err) {
+          console.warn('Online room refresh failed:', err.message || err);
+        }
+      }, 2200);
     }
 
     function setOnlineControls(active) {
@@ -7030,7 +7053,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     async function showMatchedOpponent(room) {
-      if (!room || room.status !== 'playing' || !onlineSide) return;
+      if (!room || room.status !== 'playing' || !onlineSide || matchedRoomCode === room.room_code) return;
+      matchedRoomCode = room.room_code;
       const opponentName = await getOpponentDisplayName(room, onlineSide);
       const myName = String(activeAccountUsername || myProfile.username || 'You').trim() || 'You';
       const topNameEl = document.getElementById('top-name');
@@ -7178,8 +7202,17 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           table: 'chess_rooms',
           filter: 'room_code=eq.' + onlineRoomCode
         }, payload => updateFromRoom(payload.new))
-        .subscribe(channelStatus => {
-          if (channelStatus === 'SUBSCRIBED') showStatus('Live connection active. Waiting for the game state...');
+        .subscribe(async channelStatus => {
+          if (channelStatus === 'SUBSCRIBED') {
+            showStatus('Live connection active. Waiting for the game state...');
+            // Fetch the current row after subscribing so a join event that happened
+            // during the subscription handshake cannot leave White stuck waiting.
+            try {
+              const { data, error } = await onlineClient.from('chess_rooms').select('*')
+                .eq('room_code', onlineRoomCode).maybeSingle();
+              if (!error && data) await updateFromRoom(data);
+            } catch (err) { console.warn('Initial room sync failed:', err.message || err); }
+          }
           if (channelStatus === 'CHANNEL_ERROR' || channelStatus === 'TIMED_OUT') showStatus('Live connection interrupted. Check your internet and refresh.');
         });
     }
@@ -7189,6 +7222,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       onlineEloSubmitStarted = false;
       onlineRoomCode = room.room_code;
       onlineSide = side;
+      matchedRoomCode = null;
       window.gmBoardOnlineActive = true;
       window.gmBoardOnlineSide = side;
       applyGrandmasterRoomMods(room.gm_mods);
@@ -7210,6 +7244,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         await showMatchedOpponent(room);
       } else {
         showStatus('Room created. Waiting for your opponent...');
+        startRoomRefresh();
       }
     }
 
@@ -7225,7 +7260,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       for (let attempt = 0; attempt < 4; attempt++) {
         const code = makeRoomCode();
         const result = await onlineClient.from('chess_rooms').insert({
-          room_code: code, white_player: authUid, white_username: myProfile.username || activeAccountUsername,
+          room_code: code, white_player: authUid, white_username: activeAccountUsername || myProfile.username || 'Player',
           fen: engine.getFEN(), san_history: [], room_type: 'friend', status: 'waiting'
         }).select().maybeSingle();
         if (!result.error && result.data) { room = result.data; break; }
@@ -7273,7 +7308,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         const { data, error } = await onlineClient.from('chess_rooms').insert({
           room_code: code,
           white_player: onlineAuthUid || MY_PLAYER_UID,
-          white_username: myProfile.username || 'Player',
+          white_username: activeAccountUsername || myProfile.username || 'Player',
           fen: engine.getFEN(),
           san_history: [],
           room_type: roomType,
@@ -7312,7 +7347,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
           .update({
             black_player: onlineAuthUid || MY_PLAYER_UID,
-            black_username: myProfile.username || 'Player',
+            black_username: activeAccountUsername || myProfile.username || 'Player',
             status: 'playing'
           })
           .eq('room_code', candidate.room_code)
@@ -7360,7 +7395,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
         .update({
           black_player: onlineAuthUid,
-          black_username: myProfile.username || 'Player',
+          black_username: activeAccountUsername || myProfile.username || 'Player',
           status: 'playing'
         })
         .eq('room_code', code)
