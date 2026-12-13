@@ -4315,12 +4315,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const tap = pointerTap;
     pointerTap = null;
     if (!dragState) {
-      // Some mobile browsers suppress the synthetic click after touch-action:none.
-      // Convert a stationary board pointer interaction into one square tap.
-      if (tap && tap.pointerId === e.pointerId) {
-        setSuppressClickBrief();
-        handleSquareClick(tap.r, tap.c);
-      }
+      // Selection and taps were already processed on pointerdown.
       return;
     }
     const wasActive = dragState.active;
@@ -4329,11 +4324,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     cleanupDrag();
 
     if (!wasActive) {
-      // Route stationary piece taps through the same square-selection logic.
-      if (tap && tap.pointerId === e.pointerId) {
-        setSuppressClickBrief();
-        handleSquareClick(tap.r, tap.c);
-      }
+      // Stationary taps were already processed on pointerdown.
       return;
     }
     setSuppressClickBrief();
@@ -4481,6 +4472,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
           pointerTap = { r, c, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
           if (typeof startPiecePointer === 'function') startPiecePointer(e, r, c);
+          // Handle selection/moves directly on pointerdown so desktop and touch
+          // browsers do not depend on generating a follow-up synthetic click.
+          handleSquareClick(r, c);
+          setSuppressClickBrief();
         });
         sq.addEventListener('click', () => {
           if (suppressNextClick) { suppressNextClick = false; return; }
