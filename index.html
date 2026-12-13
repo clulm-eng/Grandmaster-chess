@@ -4349,25 +4349,6 @@ if ("serviceWorker" in navigator) {
   });
   if (closeOwnerBtn) closeOwnerBtn.addEventListener('click', () => ownerBackdrop.classList.add('hidden'));
 
-  // Keep the owner sign-in route out of the normal player interface.
-  // Tap the CHESS ARENA title five times to reveal the owner sign-in panel.
-  const ownerAccessTrigger = document.querySelector('.header-title h1');
-  let ownerAccessTapCount = 0;
-  let ownerAccessTapTimer = null;
-  if (ownerAccessTrigger) {
-    ownerAccessTrigger.style.cursor = 'default';
-    ownerAccessTrigger.addEventListener('click', () => {
-      ownerAccessTapCount += 1;
-      clearTimeout(ownerAccessTapTimer);
-      if (ownerAccessTapCount >= 5) {
-        ownerAccessTapCount = 0;
-        if (!gmOwnerVerified) ownerBackdrop.classList.remove('hidden');
-      } else {
-        ownerAccessTapTimer = setTimeout(() => { ownerAccessTapCount = 0; }, 1800);
-      }
-    });
-  }
-
   const ownerAuthStatus = document.getElementById('gm-owner-auth-status');
   const tagStatus = document.getElementById('gm-tag-status');
   let gmOwnerVerified = false;
