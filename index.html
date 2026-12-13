@@ -4776,7 +4776,14 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (error || data !== true) throw new Error('This Supabase account is not authorized as the owner.');
     gmOwnerVerified = true;
     updateOwnerButtonVisibility();
-    if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner verified. Secure tag management is enabled.';
+    // The authenticated owner account always receives the Founder badge on this device.
+    if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
+    if (!myProfile.grantedTags.some(t => String(t.tag || '').toUpperCase() === 'FOUNDER')) {
+      myProfile.grantedTags.push({ tag: 'FOUNDER', color: '#ffd700' });
+    }
+    renderUnlockedSpecialTags();
+    savePlayerProfile();
+    if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner verified. Founder badge synced on this device.';
     return client;
   }
   // Restore the Supabase owner session after a page refresh so the owner
