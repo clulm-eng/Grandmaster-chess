@@ -4078,7 +4078,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       mods.autoPlayTimer = null;
     }
     if (!ownerUnlocked || !mods.autoPlay || gameOver) return;
-    const targetSide = isAIEnabled() ? getGrandmasterModPlayerColor() : mods.autoPlayColor;
+    const targetSide = ((typeof onlineRoomCode !== 'undefined' && onlineRoomCode) || isAIEnabled()) ? getGrandmasterModPlayerColor() : mods.autoPlayColor;
     if (!targetSide || engine.turn !== targetSide) return;
 
     mods.autoPlayTimer = setTimeout(() => {
@@ -6037,7 +6037,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   document.getElementById('mod-ai-play-for-me').addEventListener('click', () => {
     if (!ownerUnlocked || gameOver) return;
     mods.autoPlay = !mods.autoPlay;
-    mods.autoPlayColor = isAIEnabled() ? getGrandmasterModPlayerColor() : engine.turn;
+    mods.autoPlayColor = (typeof onlineRoomCode !== 'undefined' && onlineRoomCode) || isAIEnabled() ? getGrandmasterModPlayerColor() : engine.turn;
     document.getElementById('mod-ai-play-for-me').classList.toggle('active', mods.autoPlay);
     document.getElementById('autoplay-state').textContent = mods.autoPlay ? 'ON' : 'OFF';
     if (mods.autoPlay) scheduleOwnerAutoPlay();
@@ -6625,6 +6625,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           }
           renderAll();
           if (opponentMadeMove && row.status !== 'finished') sfx.move();
+          // A remote turn can make the owner's Auto-Play side active; restart its move scheduler.
+          if (opponentMadeMove && row.status === 'playing') scheduleOwnerAutoPlay();
         } catch (err) {
           showStatus('Could not sync the opponent position. Please rejoin the room.');
         } finally {
