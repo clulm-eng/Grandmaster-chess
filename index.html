@@ -1428,6 +1428,87 @@ table { max-width: 100%; }
 .piece svg { width:100%; height:100%; display:block; overflow:visible; }
 .piece { overflow:visible; }
 
+
+/* FINAL MOBILE OVERLAP GUARD — intentionally last so later layout rules cannot undo it. */
+@media (max-width: 700px) {
+  html, body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  body {
+    display: block !important;
+    padding-top: max(10px, env(safe-area-inset-top)) !important;
+    padding-right: 8px !important;
+    padding-left: 8px !important;
+    padding-bottom: calc(min(36dvh, 300px) + 40px + env(safe-area-inset-bottom)) !important;
+  }
+  .app-container {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    padding-bottom: 12px !important;
+  }
+  .sidebar-workspace {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    height: min(36dvh, 300px) !important;
+    max-height: min(36dvh, 300px) !important;
+    min-height: 0 !important;
+    display: grid !important;
+    grid-template-rows: minmax(0, 1fr) 58px !important;
+    gap: 6px !important;
+    padding: 7px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  .sidebar-tab-content {
+    grid-row: 1 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+  .sidebar-tabs {
+    grid-row: 2 !important;
+    min-height: 0 !important;
+    height: 58px !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    overflow: hidden !important;
+  }
+  .sidebar-tab-btn {
+    min-width: 0 !important;
+    min-height: 46px !important;
+    height: 46px !important;
+    padding: 3px 1px !important;
+    overflow: hidden !important;
+  }
+  .sidebar-tab-btn .tab-label {
+    max-width: 100% !important;
+    font-size: clamp(8px, 2.5vw, 10px) !important;
+    line-height: 1.05 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .history-container, .chat-panel, #index-panel, #shop-panel {
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -7366,6 +7447,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+       <li><strong>Mobile bottom layout:</strong> reserved scrolling space below the page content, kept the bottom tabs inside their own dock, and made the dock content scroll independently so controls no longer cover each other.</li>
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
@@ -7378,7 +7460,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-auto-update-checker-16';
+  const version = '2026-12-13-mobile-bottom-spacing-17';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
