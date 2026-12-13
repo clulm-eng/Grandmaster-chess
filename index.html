@@ -1243,6 +1243,37 @@ table { max-width: 100%; }
 }
 
 
+
+  /* Desktop tab access: keep the full page scrollable and the side rail usable. */
+  html, body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body { align-items: flex-start; }
+  .app-container { align-items: flex-start; }
+  .sidebar {
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .sidebar-workspace {
+    min-height: 0;
+    align-items: flex-start;
+  }
+  .sidebar-tabs {
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  @media (max-width: 920px) {
+    .sidebar { max-height: none; }
+    .sidebar-tabs { max-height: none; overflow: visible; }
+  }
+
   /* Global spacing pass: give controls and panels more breathing room. */
   .app-container { gap: 20px; }
   .board-column { gap: 12px; }
