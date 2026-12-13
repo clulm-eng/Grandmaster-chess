@@ -1355,10 +1355,30 @@ table { max-width: 100%; }
     box-shadow: 0 12px 38px rgba(0,0,0,.55);
     backdrop-filter: blur(16px);
   }
-  .sidebar-tabs { order: 2; flex: 0 0 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-  .sidebar-tab-btn { min-width:0; min-height:46px; padding:5px 3px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
-  .sidebar-tab-btn .tab-icon { font-size:17px; line-height:1.1; }
-  .sidebar-tab-btn .tab-label { font-size:10px; line-height:1.1; }
+  .sidebar-tabs {
+    order: 2;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    padding: 8px;
+    border-radius: 13px;
+  }
+  .sidebar-tab-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 62px;
+    padding: 8px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 11px;
+  }
+  .sidebar-tab-btn .tab-icon { font-size: 22px; line-height: 1.1; }
+  .sidebar-tab-btn .tab-label { font-size: 11px; line-height: 1.2; white-space: nowrap; }
   .sidebar-tab-content { order:1; min-height:0; max-height:calc(42vh - 68px); overflow:hidden; }
   .history-container, .chat-panel, #index-panel, #shop-panel {
     min-height:0 !important; max-height:calc(42vh - 72px) !important;
