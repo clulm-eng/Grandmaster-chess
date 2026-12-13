@@ -5185,16 +5185,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
     const hasOwnerGoldAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'VIP');
     const hasGalaxyAccess = !!gmOwnerVerified || (myProfile.grantedTags || []).some(gt => gt && String(gt.tag || '').toUpperCase() === 'GALAXY PIECES');
-    if (!hasOwnerGoldAccess) {
-      myProfile.ownedPieceStyles = myProfile.ownedPieceStyles.filter(id => id !== 'royal');
-      if (myProfile.pieceStyle === 'royal') myProfile.pieceStyle = 'classic';
-    } else if (!myProfile.ownedPieceStyles.includes('royal')) {
+    // Do not downgrade owner-only skins while the Supabase owner session is
+    // still restoring. The old startup path could run the shop first and reset
+    // an already-equipped Galaxy/Royal skin to Classic before owner verification.
+    if (hasOwnerGoldAccess && !myProfile.ownedPieceStyles.includes('royal')) {
       myProfile.ownedPieceStyles.push('royal');
     }
-    if (!hasGalaxyAccess) {
-      myProfile.ownedPieceStyles = myProfile.ownedPieceStyles.filter(id => id !== 'galaxy');
-      if (myProfile.pieceStyle === 'galaxy') myProfile.pieceStyle = 'classic';
-    } else if (!myProfile.ownedPieceStyles.includes('galaxy')) {
+    if (hasGalaxyAccess && !myProfile.ownedPieceStyles.includes('galaxy')) {
       myProfile.ownedPieceStyles.push('galaxy');
     }
     shopTargets.forEach(({list, balance, status}) => {
@@ -5211,8 +5208,28 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       card.style.cssText = 'background:linear-gradient(145deg,rgba(36,48,67,.98),rgba(15,21,33,.98));border:1px solid '+(active?'#facc15':accent+'88')+';border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:7px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 5px 14px rgba(0,0,0,.2);position:relative;overflow:hidden;';
       const preview = document.createElement('div');
       preview.className = 'gm-cosmetic-preview';
-      preview.textContent = item.icon + '  ♚ ♕ ♜';
-      preview.style.cssText = 'font-size:25px;text-align:center;letter-spacing:2px;color:#f8fafc;text-shadow:0 0 4px #fff,0 0 10px '+accent+',0 0 19px '+accent+';padding:13px 3px;border-radius:9px;border:1px solid '+accent+'66;background:radial-gradient(ellipse at 50% 15%,'+accent+'44,transparent 65%),linear-gradient(135deg,rgba(255,255,255,.07),rgba(0,0,0,.2));';
+      preview.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:3px;padding:8px 3px;border-radius:9px;border:1px solid '+accent+'66;background:radial-gradient(ellipse at 50% 15%,'+accent+'44,transparent 65%),linear-gradient(135deg,rgba(255,255,255,.07),rgba(0,0,0,.2));filter:drop-shadow(0 0 3px '+accent+');';
+      ['wK','wQ','bR'].forEach((key,index) => {
+        const piecePreview = document.createElement('span');
+        piecePreview.style.cssText = 'display:inline-flex;width:31%;max-width:62px;align-items:center;justify-content:center;filter:' + ({
+          royal:'brightness(1.12) sepia(1) saturate(5.5) hue-rotate(2deg) contrast(1.18) drop-shadow(0 0 5px #facc15)',
+          neon:'drop-shadow(0 0 4px #22d3ee) drop-shadow(0 0 8px #2563eb)',
+          shadow:'brightness(.72) drop-shadow(0 0 6px #a78bfa)',
+          ice:'saturate(.45) brightness(1.3) drop-shadow(0 0 6px #7dd3fc)',
+          ruby:'sepia(.8) saturate(4) hue-rotate(305deg) brightness(1.08) drop-shadow(0 0 7px #ef4444)',
+          emerald:'sepia(.7) saturate(4) hue-rotate(75deg) brightness(1.08) drop-shadow(0 0 7px #34d399)',
+          amethyst:'sepia(.7) saturate(4) hue-rotate(245deg) brightness(1.1) drop-shadow(0 0 7px #c084fc)',
+          galaxy:'saturate(2.4) hue-rotate(255deg) brightness(1.18) drop-shadow(0 0 7px #c4b5fd) drop-shadow(0 0 12px #db2777)',
+          diamond:'saturate(.25) brightness(1.65) contrast(1.15) drop-shadow(0 0 8px #bae6fd)',
+          ember:'sepia(.65) saturate(4) hue-rotate(340deg) brightness(1.12) drop-shadow(0 0 7px #fb923c)',
+          ocean:'saturate(1.8) hue-rotate(165deg) brightness(1.15) drop-shadow(0 0 7px #38bdf8)',
+          toxic:'sepia(.55) saturate(4) hue-rotate(45deg) brightness(1.18) drop-shadow(0 0 7px #a3e635)',
+          crystal:'saturate(2.1) hue-rotate(245deg) brightness(1.22) drop-shadow(0 0 8px #f0abfc)',
+          default:'drop-shadow(0 0 3px #fff)'
+        }[item.id] || 'drop-shadow(0 0 3px #fff)') + ';';
+        piecePreview.innerHTML = PIECE_SVGS[key] || '';
+        preview.appendChild(piecePreview);
+      });
       const finish = document.createElement('span'); finish.textContent = item.ownerOnly ? 'EXCLUSIVE FINISH' : item.id==='classic' ? 'TOURNAMENT FINISH' : 'SIGNATURE FINISH'; finish.style.cssText='font-size:8px;font-weight:900;letter-spacing:1.25px;text-align:center;color:'+accent+';opacity:.95;';
       const name = document.createElement('strong'); name.textContent = item.name; name.style.cssText='font-size:13px;letter-spacing:.2px;color:#f8fafc;text-align:center;';
       const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;line-height:1.4;color:#cbd5e1;min-height:29px;text-align:center;';
@@ -5738,6 +5755,23 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (error || data !== true) throw new Error('This Supabase account is not authorized as the owner.');
     gmOwnerVerified = true;
     updateOwnerButtonVisibility();
+    // Recover the equipped skin from the authenticated cloud profile. This
+    // repairs devices where an early shop render previously downgraded it.
+    try {
+      const { data: cloudSkin } = await client.from('grandmaster_public_profiles')
+        .select('piece_style').eq('user_id', userData.user.id).maybeSingle();
+      const cloudStyle = String(cloudSkin && cloudSkin.piece_style || '').toLowerCase();
+      if (PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) {
+        myProfile.pieceStyle = cloudStyle;
+        if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
+        if (!myProfile.ownedPieceStyles.includes(cloudStyle)) myProfile.ownedPieceStyles.push(cloudStyle);
+      }
+    } catch (skinRestoreError) {
+      console.warn('Cloud piece skin restore failed:', skinRestoreError);
+    }
+    renderBoard();
+    renderPieceShop();
+    publishMyLiveProfile(true);
     // Owner automatically has every badge except the reserved Founder/Owner badge.
     if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
     [...ELO_BADGES.map(b => ({tag:b.tag,color:b.color,minElo:b.minElo})),
@@ -7035,14 +7069,14 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Fixed private-room joining to use the signed-in player's account ID.</li>
       <li>Owner tag grants now support the full badge list, while keeping Founder reserved for the Owner. Added an Owner sign-out button.</li>
       <li>Move-quality grades now appear live on the destination square after every move, with the full label visible during play (no Game Review needed).</li>
-      <li>Fixed online piece-skin syncing for Ember, Ocean, Toxic and Prism Crystal, and made opponent skin lookup case-insensitive.</li>
+      <li>Fixed equipped owner skins being reset during startup, restored the equipped skin from Supabase after owner sign-in, and added real styled chess-piece previews to the cosmetic shop.</li>
     </ul>
     <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-piece-skin-sync-fix-8';
+  const version = '2026-12-13-piece-skin-startup-and-preview-fix-9';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
