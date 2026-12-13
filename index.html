@@ -1232,7 +1232,7 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 
-<!-- Owner Mod Menu Modal (Unlocked when username is Melon) -->
+<!-- Owner login panel; owner tools remain hidden until Supabase verifies the owner account. -->
 <div class="modal-backdrop hidden" id="owner-backdrop">
   <div class="owner-modal">
     <div class="owner-modal-header">
@@ -3942,10 +3942,15 @@ if ("serviceWorker" in navigator) {
 
   function updateOwnerButtonVisibility() {
     const ownerBtnEl = document.getElementById('open-owner-btn');
-    // The sign-in entry is public; owner tools appear only after Supabase verifies the account.
+    const ownerTitleEl = ownerBackdrop && ownerBackdrop.querySelector('.owner-modal-header h2');
+    // Keep only the sign-in entry visible before authentication. The actual
+    // owner menu and its tools stay hidden until Supabase verifies the owner.
     if (ownerBtnEl) {
       ownerBtnEl.classList.remove('hidden');
       ownerBtnEl.textContent = gmOwnerVerified ? '♛ Owner Menu' : '♙ Owner Login';
+    }
+    if (ownerTitleEl) {
+      ownerTitleEl.textContent = gmOwnerVerified ? '♛ Owner Mod Panel' : '♙ Owner Login';
     }
     ownerUnlocked = !!gmOwnerVerified;
     if (ownerBackdrop) {
