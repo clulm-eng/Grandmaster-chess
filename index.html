@@ -2811,6 +2811,8 @@ if ("serviceWorker" in navigator) {
     pieceStyle: savedProfile.pieceStyle || 'classic'
   };
 
+  let opponentPieceStyle = 'classic';
+
   let opponentProfile = {
     username: 'opponent',
     name: 'Opponent',
@@ -2986,6 +2988,8 @@ if ("serviceWorker" in navigator) {
       p_draws: Number(eloStats.draws) || 0
     });
     if (error) console.warn('Live profile publish failed:', error.message);
+    const styleResult = await liveLbClient.rpc('set_grandmaster_piece_style', { p_piece_style: myProfile.pieceStyle || 'classic' });
+    if (styleResult.error) console.warn('Piece skin sync failed. Run the online cosmetic sync SQL setup.', styleResult.error.message);
   }
 
   function startLiveLeaderboard() {
@@ -4435,7 +4439,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           const svg = PIECE_SVGS && PIECE_SVGS[piece.color + piece.type];
           if (svg) pieceDiv.innerHTML = svg;
           else { pieceDiv.textContent = ({K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'}[piece.type] || ''); pieceDiv.style.fontSize = 'min(9vw,56px)'; }
-          const pieceStyle = myProfile.pieceStyle || 'classic';
+          const isOpponentPiece = !!onlineSide && ((onlineSide === 'w' && piece.color === 'b') || (onlineSide === 'b' && piece.color === 'w'));
+          const pieceStyle = isOpponentPiece ? (opponentPieceStyle || 'classic') : (myProfile.pieceStyle || 'classic');
           if (pieceStyle === 'galaxy') {
             pieceDiv.style.position = 'relative';
             const starField = document.createElement('div');
@@ -6202,12 +6207,15 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const opponentUsername = onlineSide === 'w' ? room.black_username : room.white_username;
       if (opponentUsername && onlineClient) {
         const { data } = await onlineClient.from('grandmaster_public_profiles')
-          .select('elo')
+          .select('elo,piece_style')
           .eq('username', opponentUsername)
           .maybeSingle();
         const opponentEloEl = onlineSide === 'w' ? topEloEl : bottomEloEl;
-        if (opponentEloEl && data && Number.isFinite(Number(data.elo))) {
-          opponentEloEl.textContent = String(data.elo);
+        if (data) {
+          if (opponentEloEl && Number.isFinite(Number(data.elo))) opponentEloEl.textContent = String(data.elo);
+          opponentPieceStyle = String(data.piece_style || 'classic').toLowerCase();
+          if (!PIECE_SHOP_ITEMS.some(item => item.id === opponentPieceStyle)) opponentPieceStyle = 'classic';
+          renderBoard();
         }
       }
       announceGameFound(room.room_code);
