@@ -1242,6 +1242,36 @@ table { max-width: 100%; }
   .sidebar-tab-content { min-height:220px; }
 }
 
+
+  /* Global spacing pass: give controls and panels more breathing room. */
+  .app-container { gap: 20px; }
+  .board-column { gap: 12px; }
+  .sidebar, .leaderboard-sidebar { padding: 16px; gap: 12px; }
+  .player-bar { padding: 11px 14px; gap: 12px; }
+  .lb-body { gap: 11px !important; }
+  .lb-list { gap: 8px; }
+  .lb-row { padding: 10px 11px; gap: 9px; }
+  .sidebar-tabs { gap: 7px; margin-bottom: 10px; }
+  .sidebar-tab-btn { padding: 10px 12px; min-height: 40px; }
+  .controls-grid { gap: 10px; }
+  button:not(.square):not(.piece):not(.sidebar-tab-btn) {
+    min-height: 36px;
+    padding: 8px 11px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select, textarea {
+    padding: 9px 11px;
+    min-height: 38px;
+  }
+  .board-column > * { max-width: 100%; }
+  @media (max-width: 600px) {
+    .app-container { gap: 14px; }
+    .sidebar, .leaderboard-sidebar { padding: 13px; gap: 11px; }
+    .board-column { gap: 10px; }
+    .player-bar { padding: 9px 10px; gap: 8px; }
+    .sidebar-tab-btn { padding: 9px 8px; min-height: 38px; }
+    button:not(.square):not(.piece):not(.sidebar-tab-btn) { padding: 8px 9px; }
+  }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
