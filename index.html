@@ -4711,12 +4711,12 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const wrapperRect = wrapper.getBoundingClientRect();
     if (!squareRect.width || !squareRect.height) return;
     const quality = lastClassification.cls;
-    // Show the full move grade live on the destination square, not only in Game Review.
+    // Show only the move-quality symbol live on the destination square.
     const badge = document.createElement('div');
     badge.id = 'gm-move-quality-overlay';
-    badge.textContent = quality.symbol + ' ' + quality.label;
-    badge.title = quality.label + ': ' + (lastClassification.comment || '');
-    badge.setAttribute('aria-label', badge.title);
+    badge.textContent = quality.symbol;
+    badge.title = quality.symbol;
+    badge.setAttribute('aria-label', 'Move quality ' + quality.symbol);
     badge.style.cssText =
       'position:absolute;z-index:80;pointer-events:none;display:flex;align-items:center;justify-content:center;' +
       'box-sizing:border-box;min-width:0;max-width:112px;padding:4px 7px;' +
