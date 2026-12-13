@@ -1335,6 +1335,48 @@ table { max-width: 100%; }
     .sidebar-tab-btn { padding: 9px 8px; min-height: 38px; }
     button:not(.square):not(.piece):not(.sidebar-tab-btn) { padding: 8px 9px; }
   }
+
+/* Mobile-first sidebar dock: tabs and selected panel stay reachable below the board. */
+@media (max-width: 700px) {
+  body { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+  .sidebar-workspace {
+    position: fixed !important;
+    left: 8px; right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 1200;
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    gap: 6px !important;
+    max-height: 42vh;
+    padding: 7px;
+    border: 1px solid rgba(170,185,210,.24);
+    border-radius: 16px;
+    background: rgba(15,21,31,.97);
+    box-shadow: 0 12px 38px rgba(0,0,0,.55);
+    backdrop-filter: blur(16px);
+  }
+  .sidebar-tabs { order: 2; flex: 0 0 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+  .sidebar-tab-btn { min-width:0; min-height:46px; padding:5px 3px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  .sidebar-tab-btn .tab-icon { font-size:17px; line-height:1.1; }
+  .sidebar-tab-btn .tab-label { font-size:10px; line-height:1.1; }
+  .sidebar-tab-content { order:1; min-height:0; max-height:calc(42vh - 68px); overflow:hidden; }
+  .history-container, .chat-panel, #index-panel, #shop-panel {
+    min-height:0 !important; max-height:calc(42vh - 72px) !important;
+    overflow-y:auto !important; overscroll-behavior:contain;
+  }
+  #index-panel, #shop-panel { padding:9px !important; }
+  .gm-cosmetic-card { min-width:0 !important; }
+  .gm-cosmetic-preview { min-height:58px; display:flex; align-items:center; justify-content:center; }
+}
+@media (min-width: 701px) {
+  .sidebar-workspace { min-height:260px; }
+  .sidebar-tab-content { min-height:220px; }
+  .history-container, .chat-panel, #index-panel, #shop-panel { min-height:220px; }
+}
+.gm-cosmetic-preview svg { width:100%; max-width:110px; height:62px; display:block; margin:auto; overflow:visible; }
+.piece svg { width:100%; height:100%; display:block; overflow:visible; }
+.piece { overflow:visible; }
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4491,6 +4533,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           else if (pieceStyle === 'amethyst') { pieceDiv.style.filter = 'sepia(.7) saturate(4) hue-rotate(245deg) brightness(1.1) drop-shadow(0 0 7px #c084fc) drop-shadow(0 0 13px #7e22ce)'; }
           else if (pieceStyle === 'galaxy') { pieceDiv.style.filter = 'saturate(2.4) hue-rotate(255deg) brightness(1.18) drop-shadow(0 0 4px #c4b5fd) drop-shadow(0 0 10px #6366f1) drop-shadow(0 0 16px #db2777)'; }
           else if (pieceStyle === 'diamond') { pieceDiv.style.filter = 'saturate(.25) brightness(1.65) contrast(1.15) drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 8px #bae6fd) drop-shadow(0 0 14px #38bdf8)'; }
+          else if (pieceStyle === 'ember') { pieceDiv.style.filter = 'sepia(.65) saturate(4) hue-rotate(340deg) brightness(1.12) drop-shadow(0 0 5px #fb923c) drop-shadow(0 0 13px #dc2626)'; }
+          else if (pieceStyle === 'ocean') { pieceDiv.style.filter = 'saturate(1.8) hue-rotate(165deg) brightness(1.15) drop-shadow(0 0 6px #38bdf8) drop-shadow(0 0 13px #075985)'; }
+          else if (pieceStyle === 'toxic') { pieceDiv.style.filter = 'sepia(.55) saturate(4) hue-rotate(45deg) brightness(1.18) drop-shadow(0 0 6px #a3e635) drop-shadow(0 0 14px #4d7c0f)'; }
+          else if (pieceStyle === 'crystal') { pieceDiv.style.filter = 'saturate(2.1) hue-rotate(245deg) brightness(1.22) drop-shadow(0 0 5px #f0abfc) drop-shadow(0 0 12px #67e8f9) drop-shadow(0 0 18px #c084fc)'; }
           sq.appendChild(pieceDiv);
         }
 
@@ -4965,7 +5011,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     {id:'emerald',name:'Emerald',price:1300,icon:'💚',desc:'Brilliant emerald-green shine'},
     {id:'amethyst',name:'Amethyst',price:1600,icon:'💜',desc:'Royal purple crystal aura'},
     {id:'galaxy',name:'Galaxy',ownerOnly:true,icon:'🌌',desc:'Owner-exclusive cosmic violet and pink glow'},
-    {id:'diamond',name:'Diamond',price:2000,icon:'💎',desc:'Brilliant icy diamond shine'}
+    {id:'diamond',name:'Diamond',price:2000,icon:'💎',desc:'Brilliant icy diamond shine'},
+    {id:'ember',name:'Ember',price:2300,icon:'🔥',desc:'Molten orange fire glow'},
+    {id:'ocean',name:'Ocean',price:2600,icon:'🌊',desc:'Deep blue flowing shimmer'},
+    {id:'toxic',name:'Toxic',price:2900,icon:'☢️',desc:'Bright radioactive green aura'},
+    {id:'crystal',name:'Prism Crystal',price:3200,icon:'🔮',desc:'Iridescent rainbow crystal shine'}
   ];
   function renderPieceShop() {
     const shopTargets = [
@@ -4997,7 +5047,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const owned = myProfile.ownedPieceStyles.includes(item.id);
       const active = (myProfile.pieceStyle || 'classic') === item.id;
       const eligible = item.id === 'galaxy' ? hasGalaxyAccess : item.ownerOnly ? hasOwnerGoldAccess : peakElo >= item.price;
-      const accents = {classic:'#cbd5e1',royal:'#fbbf24',neon:'#22d3ee',shadow:'#a78bfa',ice:'#7dd3fc',ruby:'#fb7185',emerald:'#34d399',amethyst:'#c084fc',galaxy:'#e879f9',diamond:'#bae6fd'};
+      const accents = {classic:'#cbd5e1',royal:'#fbbf24',neon:'#22d3ee',shadow:'#a78bfa',ice:'#7dd3fc',ruby:'#fb7185',emerald:'#34d399',amethyst:'#c084fc',galaxy:'#e879f9',diamond:'#bae6fd',ember:'#fb923c',ocean:'#38bdf8',toxic:'#a3e635',crystal:'#f0abfc'};
       const accent = accents[item.id] || '#cbd5e1';
       const card = document.createElement('div');
       card.className = 'gm-cosmetic-card';
