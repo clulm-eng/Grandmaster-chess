@@ -1091,6 +1091,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .acc-card:hover { border-color: rgba(138,203,89,.32); }
 }
 
+
+.bot-elo-control { grid-column: 1 / -1; padding: 11px 13px; border: 1px solid var(--panel-border); border-radius: 13px; background: rgba(14,20,30,.72); }
+.bot-elo-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:7px; color:var(--text-muted); font-size:13px; }
+.bot-elo-heading strong { color:var(--text-main); font-size:14px; font-variant-numeric:tabular-nums; }
+#bot-elo-slider { width:100%; min-height:24px; accent-color:var(--accent); cursor:pointer; }
+.bot-elo-scale { display:flex; justify-content:space-between; color:var(--text-muted); font-size:10px; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1260,11 +1266,16 @@ if ("serviceWorker" in navigator) {
 
     <div class="controls-grid">
       <select id="mode-select" title="Game Mode">
-        <option value="ai-1">VS Bot: Casual (Depth 1)</option>
-        <option value="ai-2" selected>VS Bot: Club (Depth 2)</option>
-        <option value="ai-3">VS Bot: Master (Depth 3)</option>
+        <option value="ai-1">Play vs Bot</option>
+        <option value="ai-2" selected>Play vs Bot</option>
+        <option value="ai-3">Play vs Bot</option>
         <option value="pvp">2-Player Local (Same Screen)</option>
       </select>
+      <div id="bot-elo-control" class="bot-elo-control">
+        <div class="bot-elo-heading"><label for="bot-elo-slider">Bot rating</label><strong id="bot-elo-value">1200 Elo</strong></div>
+        <input id="bot-elo-slider" type="range" min="400" max="2400" step="100" value="1200">
+        <div class="bot-elo-scale"><span>400</span><span>1400</span><span>2400 Elo</span></div>
+      </div>
       <select id="time-select" title="Time Control">
         <option value="180">3 min (Blitz)</option>
         <option value="300">5 min (Blitz)</option>
@@ -3256,7 +3267,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       eloAppliedThisGame = Boolean(data.eloAppliedThisGame);
       lastEloDelta = typeof data.lastEloDelta === 'number' ? data.lastEloDelta : null;
       legalMovesCache = engine.getLegalMoves();
-      document.getElementById('mode-badge').textContent = modeSelect.value === 'pvp' ? '2P LOCAL' : 'VS ENGINE';
+      updateBotEloControl();
+    document.getElementById('mode-badge').textContent = modeSelect.value === 'pvp' ? '2P LOCAL' : 'VS ENGINE';
       if (gameOver || legalMovesCache.length === 0) {
         gameOver = true;
         clearInterval(clockInterval);
@@ -3405,8 +3417,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     renderGlobalLeaderboard();
   }
 
-  const BOT_ELOS = { 'ai-1': 700, 'ai-2': 1200, 'ai-3': 1750, 'pvp': 1000 };
-  function getOpponentElo() { return BOT_ELOS[modeSelect.value] || 1000; }
+  function getOpponentElo() { return modeSelect.value === 'pvp' ? 1000 : getSelectedBotElo(); }
 
   function applyEloResult(score) {
     if (eloAppliedThisGame || modeSelect.value === 'pvp') return;
@@ -3547,8 +3558,21 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     saveActiveGameState();
   }
 
+  const botEloSlider = document.getElementById('bot-elo-slider');
+  const botEloValue = document.getElementById('bot-elo-value');
+  const botEloControl = document.getElementById('bot-elo-control');
+  function getSelectedBotElo() { return botEloSlider ? Number(botEloSlider.value) : 1200; }
+  function updateBotEloControl() {
+    const isBot = modeSelect.value.startsWith('ai-');
+    if (botEloControl) botEloControl.classList.toggle('hidden', !isBot);
+    if (botEloValue) botEloValue.textContent = getSelectedBotElo().toLocaleString() + ' Elo';
+  }
+  if (botEloSlider) botEloSlider.addEventListener('input', updateBotEloControl);
   function isAIEnabled() { return modeSelect.value.startsWith('ai-'); }
-  function getAIDepth() { return parseInt(modeSelect.value.split('-')[1] || '2', 10); }
+  function getAIDepth() {
+    const rating = getSelectedBotElo();
+    return rating < 1000 ? 1 : rating < 1800 ? 2 : 3;
+  }
 
   function executeMove(move) {
     // Final safety check: never allow a Black move to capture the protected White king.
@@ -5585,7 +5609,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   });
 
   newGameBtn.addEventListener('click', initGame);
-  modeSelect.addEventListener('change', initGame);
+  modeSelect.addEventListener('change', () => { updateBotEloControl(); initGame(); });
   timeSelect.addEventListener('change', initGame);
   flipBtn.addEventListener('click', () => { flipped = !flipped; renderAll(); });
 
