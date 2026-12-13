@@ -1245,6 +1245,12 @@ table { max-width: 100%; }
 
 
 
+  /* On phones, keep online controls above the board; desktop stays below it. */
+  @media (max-width: 920px) {
+    .board-column { display: flex; flex-direction: column; }
+    .gm-online-panel { order: -1; margin-top: 0 !important; margin-bottom: 10px !important; }
+  }
+
   /* Compact online controls directly beneath the chessboard. */
   .gm-online-panel { flex: 0 1 auto !important; }
   .gm-online-panel h2 { font-size: 16px; margin-bottom: 7px !important; }
