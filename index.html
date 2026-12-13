@@ -6775,7 +6775,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (room.status !== 'waiting' || room.black_player) return showStatus('That room is already full or the game has started.');
       const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
         .update({
-          black_player: MY_PLAYER_UID,
+          black_player: onlineAuthUid,
           black_username: myProfile.username || 'Player',
           status: 'playing'
         })
