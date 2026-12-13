@@ -1509,6 +1509,122 @@ table { max-width: 100%; }
     overscroll-behavior: contain !important;
   }
 }
+
+/* MOBILE FLOW LAYOUT: no fixed bottom overlay, so nothing can be hidden underneath it. */
+@media (max-width: 700px) {
+  html, body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  body {
+    display: block !important;
+    padding: max(10px, env(safe-area-inset-top)) 8px calc(16px + env(safe-area-inset-bottom)) !important;
+  }
+  .app-container {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    gap: 12px !important;
+    padding: 8px 0 16px !important;
+  }
+  .board-column, .sidebar, .leaderboard-sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .sidebar-workspace {
+    position: relative !important;
+    inset: auto !important;
+    z-index: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    gap: 8px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  .sidebar-tab-content {
+    order: 1 !important;
+    display: flex !important;
+    flex: none !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 170px !important;
+    max-height: min(42dvh, 340px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    border-radius: 12px !important;
+  }
+  .history-container, .chat-panel, #index-panel, #shop-panel {
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+  .sidebar-tabs {
+    order: 2 !important;
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    flex: none !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 58px !important;
+    max-height: none !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 5px !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+  .sidebar-tab-btn {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 48px !important;
+    height: auto !important;
+    flex: none !important;
+    padding: 5px 2px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+    white-space: normal !important;
+  }
+  .sidebar-tab-btn .tab-icon {
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+  .sidebar-tab-btn .tab-label {
+    max-width: 100% !important;
+    font-size: clamp(8px, 2.5vw, 10px) !important;
+    line-height: 1.05 !important;
+    text-align: center !important;
+    overflow-wrap: anywhere !important;
+  }
+  .sidebar, .leaderboard-sidebar {
+    padding-bottom: 8px !important;
+  }
+}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -7447,7 +7563,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
-       <li><strong>Mobile bottom layout:</strong> reserved scrolling space below the page content, kept the bottom tabs inside their own dock, and made the dock content scroll independently so controls no longer cover each other.</li>
+       <li><strong>Mobile layout:</strong> removed the floating bottom overlay on phones. The sidebar tabs now stay in normal page flow, with a separate scrollable panel and safe-area spacing so the board, controls, and tabs cannot cover one another.</li>
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
@@ -7460,7 +7576,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-mobile-bottom-spacing-17';
+  const version = '2026-12-13-mobile-layout-flow-18';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
