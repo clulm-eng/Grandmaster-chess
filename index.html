@@ -4213,7 +4213,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   function setSuppressClickBrief() {
     suppressNextClick = true;
     clearTimeout(suppressClickTimer);
-    suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 350);
+    // iOS Safari can dispatch its compatibility click later than desktop.
+    // Keep it suppressed long enough to prevent a second tap action from
+    // immediately deselecting a piece or cancelling its legal-move markers.
+    suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 1000);
   }
 
   function cleanupDrag() {
