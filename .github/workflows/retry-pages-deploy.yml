@@ -1,4 +1,4 @@
-name: Retry interrupted Pages deployments
+name: Retry failed Pages deployments
 
 on:
   workflow_run:
@@ -13,13 +13,14 @@ jobs:
   retry:
     if: >-
       github.event.workflow_run.head_branch == 'main' &&
-      (github.event.workflow_run.conclusion == 'failure' ||
-       github.event.workflow_run.conclusion == 'cancelled' ||
-       github.event.workflow_run.conclusion == 'skipped') &&
-      github.event.workflow_run.run_attempt < 3
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 2
     runs-on: ubuntu-latest
     steps:
-      - name: Retry failed, cancelled, or skipped deployment
+      - name: Allow Pages deployment lock to clear
+        run: sleep 20
+
+      - name: Retry failed deployment once
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}

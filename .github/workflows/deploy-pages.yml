@@ -31,22 +31,5 @@ jobs:
         with:
           path: .
 
-      - name: Deploy (attempt 1)
-        id: deploy1
+      - name: Deploy site once
         uses: actions/deploy-pages@v4
-        continue-on-error: true
-
-      - name: Retry deployment (attempt 2)
-        id: deploy2
-        if: steps.deploy1.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
-
-      - name: Retry deployment (attempt 3)
-        id: deploy3
-        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-
-      - name: Report deployment URL
-        if: success()
-        run: echo "GitHub Pages deployment completed."
