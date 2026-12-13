@@ -1241,7 +1241,7 @@ if ("serviceWorker" in navigator) {
       <button type="button" id="close-admin-btn" style="padding:4px 10px;min-height:32px;">&#10005;</button>
     </div>
     <div id="admin-login-panel" style="display:flex;flex-direction:column;gap:9px;">
-      <input id="gm-admin-login-email" type="email" autocomplete="username" value="Kddyer@flcs.k12.in.us" readonly style="width:100%;padding:10px;">
+      <input id="gm-admin-login-email" type="email" autocomplete="username" placeholder="Admin email" style="width:100%;padding:10px;">
       <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Admin password" style="width:100%;padding:10px;">
       <button type="button" id="gm-admin-signin" style="border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
       <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the designated Admin account. Only the Owner can grant or remove Admin access.</div>
@@ -4487,7 +4487,7 @@ if ("serviceWorker" in navigator) {
   }
   async function adminSignIn() {
     const client = window.gmSupabase;
-    const email = GRANDMASTER_ADMIN_EMAIL;
+    const email = document.getElementById('gm-admin-login-email').value.trim();
     const password = document.getElementById('gm-admin-login-password').value;
     if (!client) { adminAuthStatus.textContent = 'Secure connection is loading.'; return; }
     if (!password) { adminAuthStatus.textContent = 'Enter the Admin password.'; return; }
