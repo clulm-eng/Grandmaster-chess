@@ -2938,6 +2938,7 @@ if ("serviceWorker" in navigator) {
   };
 
   let opponentPieceStyle = 'classic';
+  let cloudEquippedPieceStyle = null;
 
   let opponentProfile = {
     username: 'opponent',
@@ -4556,8 +4557,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
   function applyPieceCosmetic(pieceDiv, piece) {
     try {
-      const opponent = !!onlineSide && ((onlineSide === 'w' && piece.color === 'b') || (onlineSide === 'b' && piece.color === 'w'));
-      const style = String(opponent ? (opponentPieceStyle || 'classic') : ((myProfile && myProfile.pieceStyle) || 'classic')).toLowerCase();
+      const boardOnlineSide = window.gmBoardOnlineSide || null;
+      const opponent = !!window.gmBoardOnlineActive && !!boardOnlineSide && ((boardOnlineSide === 'w' && piece.color === 'b') || (boardOnlineSide === 'b' && piece.color === 'w'));
+      const style = String(opponent ? (opponentPieceStyle || 'classic') : (cloudEquippedPieceStyle || (myProfile && myProfile.pieceStyle) || 'classic')).toLowerCase();
       const filters = {
         royal:'brightness(1.12) sepia(1) saturate(5.5) hue-rotate(2deg) contrast(1.18) drop-shadow(0 0 2px #fff1a6) drop-shadow(0 0 6px #facc15) drop-shadow(0 0 12px #d97706)',
         neon:'drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 7px #2563eb)', shadow:'brightness(.72) drop-shadow(0 0 5px #a78bfa)',
@@ -5248,11 +5250,12 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       btn.addEventListener('click', () => {
         if (item.id === 'galaxy' && !hasGalaxyAccess) { if(status)status.textContent='Galaxy pieces can only be granted by the Owner.'; return; }
         if (item.ownerOnly && !eligible) { if(status)status.textContent='Only the Owner can grant '+item.name+' pieces.'; return; }
-        if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); if (activeAccountUsername) publishMyLiveProfile(true); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
+        if (owned) { myProfile.pieceStyle=item.id; cloudEquippedPieceStyle=item.id; savePlayerProfile(); if (activeAccountUsername) publishMyLiveProfile(true); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
         const currentPeakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
         if (currentPeakElo < item.price) { if(status)status.textContent='Reach '+item.price+' Elo to unlock '+item.name+'. Your Elo will not be spent.'; return; }
         myProfile.ownedPieceStyles.push(item.id);
         myProfile.pieceStyle=item.id;
+        cloudEquippedPieceStyle=item.id;
         savePlayerProfile();
         if (activeAccountUsername) publishMyLiveProfile(true);
         renderBoard();
@@ -5868,6 +5871,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (error) throw error;
       const cloudStyle = String(data && data.piece_style || '').toLowerCase();
       if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) return;
+      cloudEquippedPieceStyle = cloudStyle;
       if (myProfile.pieceStyle !== cloudStyle) {
         myProfile.pieceStyle = cloudStyle;
         if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
@@ -5876,6 +5880,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         renderBoard();
         renderPieceShop();
       }
+      // Always redraw after cloud restore; IndexedDB hydration can race this request.
+      renderBoard();
+      renderPieceShop();
       console.info('Grandmaster equipped piece skin restored:', cloudStyle, '(' + matchedBy + ')');
     } catch (skinRestoreError) {
       console.warn('Automatic cloud piece skin restore failed:', skinRestoreError);
@@ -6753,6 +6760,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       onlineEloSubmitStarted = false;
       onlineRoomCode = room.room_code;
       onlineSide = side;
+      window.gmBoardOnlineActive = true;
+      window.gmBoardOnlineSide = side;
       applyGrandmasterRoomMods(room.gm_mods);
       // Match chess.com orientation: the side playing Black sees Black at the bottom.
       flipped = side === 'b';
@@ -6948,6 +6957,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      window.gmBoardOnlineActive = false;
+      window.gmBoardOnlineSide = null;
       applyGrandmasterRoomMods(null);
       window.gmOnlinePlayerNames = null;
       flipped = false;
