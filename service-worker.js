@@ -1,4 +1,4 @@
-const CACHE_NAME = "grandmaster-chess-v2";
+const CACHE_NAME = "grandmaster-chess-v3";
 const APP_SHELL = ["./", "./index.html", "./723BBF28-C185-4521-894F-9DEA12577D9C.png"];
 
 self.addEventListener("install", event => {
