@@ -1511,6 +1511,17 @@ if ("serviceWorker" in navigator) {
         </div>
       </div>
 
+      <div class="tag-giver-box" style="border-color:#ef4444;">
+        <span style="font-size:12px;font-weight:800;color:#fca5a5;">⛔ PLAYER MODERATION</span>
+        <input id="gm-moderation-username" type="text" maxlength="18" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;margin-top:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <button type="button" id="gm-kick-player">Kick from game</button>
+          <button type="button" id="gm-ban-player" style="border-color:#ef4444;color:#fca5a5;">Ban player</button>
+          <button type="button" id="gm-unban-player" style="grid-column:1/-1;">Unban player</button>
+        </div>
+        <div id="gm-moderation-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;">Kick ends the player's active online game. Ban blocks the account from signing in to play until unbanned.</div>
+      </div>
+
       <div class="tag-giver-box" style="border-color:#fbbf24;">
         <span style="font-size:12px;font-weight:800;color:#fbbf24;">♜ OWNER ELO CONTROL</span>
         <input id="gm-elo-username" type="text" maxlength="18" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;margin-top:8px;">
@@ -5014,6 +5025,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const { data, error } = await client.rpc('register_grandmaster_player', { p_username: username });
     if (error) throw error;
     if (data !== true) throw new Error('Could not link your chess username to the secure account.');
+    const { data: isBanned, error: banError } = await client.rpc('is_grandmaster_player_banned');
+    if (banError) throw banError;
+    if (isBanned) { await client.auth.signOut(); throw new Error('This chess account is banned from Grandmaster Chess.'); }
     return true;
   }
 
@@ -5027,6 +5041,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (result.error) throw result.error;
       const { error: linkError } = await client.rpc('register_grandmaster_player', { p_username: username });
       if (linkError) throw linkError;
+      const { data: isBanned, error: banError } = await client.rpc('is_grandmaster_player_banned');
+      if (banError) throw banError;
+      if (isBanned) { await client.auth.signOut(); throw new Error('This chess account is banned from Grandmaster Chess.'); }
       return;
     }
     const legacyDb = await loadAccountsDBWithIDB();
@@ -5356,6 +5373,28 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       eloStatus.textContent = '@' + username + ' now has ' + Number(data) + ' Elo.';
       await refreshLiveLeaderboard();
     } catch (e) { eloStatus.textContent = e.message || 'Could not update player Elo.'; }
+  });
+
+  ['gm-kick-player','gm-ban-player','gm-unban-player'].forEach(buttonId => {
+    const button = document.getElementById(buttonId);
+    if (!button) return;
+    button.addEventListener('click', async () => {
+      const username = document.getElementById('gm-moderation-username').value.trim().replace(/^@+/, '');
+      const statusEl = document.getElementById('gm-moderation-status');
+      if (!username) { statusEl.textContent = 'Enter the player chess username.'; return; }
+      const action = buttonId === 'gm-kick-player' ? 'kick' : buttonId === 'gm-ban-player' ? 'ban' : 'unban';
+      button.disabled = true;
+      try {
+        const client = await verifyGrandmasterOwner();
+        const { data, error } = await client.rpc('owner_moderate_grandmaster_player', {
+          p_username: username, p_action: action
+        });
+        if (error) throw error;
+        statusEl.textContent = data && data.message ? data.message : '@' + username + ' moderation updated.';
+      } catch (e) {
+        statusEl.textContent = e.message || 'Could not update player moderation.';
+      } finally { button.disabled = false; }
+    });
   });
 
   document.getElementById('mod-godmode').addEventListener('click', () => {
@@ -5860,6 +5899,14 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      if (row.kicked_player_id && onlineClient) {
+        const { data: authData } = await onlineClient.auth.getUser();
+        if (authData && authData.user && authData.user.id === row.kicked_player_id) {
+          showStatus('The Owner removed you from this online game.');
+          await leaveOnlineGame();
+          return;
+        }
+      }
       if (row.elo_applied && activeAccountUsername) await refreshMyOnlineElo();
       if (row.status === 'playing') {
         await showMatchedOpponent(row);
@@ -5987,6 +6034,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function createRoom(roomType) {
       if (!onlineClient) return showStatus('Online service is still connecting. Try again in a moment.');
       const onlineAuthUid = await getOnlineAuthUid();
+      if (!onlineAuthUid) return showStatus('Sign in to your chess account before playing online.');
+      const { data: isBanned, error: banError } = await onlineClient.rpc('is_grandmaster_player_banned');
+      if (banError) return showStatus('Could not verify account moderation: ' + banError.message);
+      if (isBanned) return showStatus('This chess account is banned from online play.');
       stopMatchmaking();
       showStatus('Creating room...');
       modeSelect.value = 'pvp';
@@ -6070,6 +6121,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function joinRoom() {
       if (!onlineClient) return showStatus('Online service is still connecting. Try again in a moment.');
       const onlineAuthUid = await getOnlineAuthUid();
+      if (!onlineAuthUid) return showStatus('Sign in to your chess account before playing online.');
+      const { data: isBanned, error: banError } = await onlineClient.rpc('is_grandmaster_player_banned');
+      if (banError) return showStatus('Could not verify account moderation: ' + banError.message);
+      if (isBanned) return showStatus('This chess account is banned from online play.');
       const code = panel.querySelector('#gm-code').value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) return showStatus('Enter a valid 6-character room code.');
       showStatus('Joining room...');
