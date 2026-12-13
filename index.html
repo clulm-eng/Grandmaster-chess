@@ -4939,6 +4939,7 @@ if ("serviceWorker" in navigator) {
           .eq('status', 'waiting')
           .is('black_player', null)
           .neq('white_player', MY_PLAYER_UID)
+          .lt('white_player', MY_PLAYER_UID)
           .order('created_at', { ascending: true })
           .limit(1);
         if (error) throw error;
@@ -5007,6 +5008,9 @@ if ("serviceWorker" in navigator) {
 
     async function leaveOnlineGame() {
       stopMatchmaking();
+      if (onlineRoomCode && onlineClient) {
+        await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
+      }
       if (roomChannel) {
         await onlineClient.removeChannel(roomChannel);
         roomChannel = null;
