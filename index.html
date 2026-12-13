@@ -3427,8 +3427,10 @@ if ("serviceWorker" in navigator) {
         badge.style.cssText = 'font-size:10px;color:' + (online ? '#4ade80' : 'var(--text-muted)') + ';';
         row.appendChild(badge);
         const challenge = document.createElement('button');
-        challenge.type = 'button'; challenge.textContent = '⚔️ Duel'; challenge.title = 'Invite this friend to a chess duel';
-        challenge.style.cssText = 'font-size:10px;padding:5px 7px;background:#7c3aed;color:white;border:0;border-radius:6px;';
+        challenge.type = 'button'; challenge.textContent = online ? '⚔️ Duel' : 'Offline';
+        challenge.disabled = !online;
+        challenge.title = online ? 'Invite this online friend to a chess duel' : 'Offline players cannot be invited to a game';
+        challenge.style.cssText = 'font-size:10px;padding:5px 7px;background:' + (online ? '#7c3aed' : '#64748b') + ';color:white;border:0;border-radius:6px;opacity:' + (online ? '1' : '.65') + ';';
         challenge.addEventListener('click', async () => {
           if (typeof window.gmSendDuelInvite !== 'function') { status.textContent = 'Online chess is still connecting. Try again in a moment.'; return; }
           await window.gmSendDuelInvite(friend.username);
@@ -7354,30 +7356,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const onlineAuthUid = await getOnlineAuthUid();
       matchmakingBusy = true;
       try {
-        const { data: rooms, error } = await onlineClient.from('chess_rooms')
-          .select('*')
-          .eq('room_type', 'quick')
-          .eq('status', 'waiting')
-          .is('black_player', null)
-          .neq('white_player', onlineAuthUid || MY_PLAYER_UID)
-          .order('created_at', { ascending: false })
-          .limit(1);
+        const { data: joined, error } = await onlineClient.rpc('grandmaster_join_quick_match');
         if (error) throw error;
-        if (!rooms || !rooms.length) return false;
-
-        const candidate = rooms[0];
-        const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
-          .update({
-            black_player: onlineAuthUid || MY_PLAYER_UID,
-            black_username: activeAccountUsername || myProfile.username || 'Player',
-            status: 'playing'
-          })
-          .eq('room_code', candidate.room_code)
-          .eq('status', 'waiting')
-          .is('black_player', null)
-          .select()
-          .maybeSingle();
-        if (joinError) throw joinError;
         if (!joined) return false;
 
         onlineClient.removeChannel(roomChannel);
@@ -7414,18 +7394,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         .select('*').eq('room_code', code).maybeSingle();
       if (findError || !room) return showStatus('Room not found. Check the code.');
       if (room.status !== 'waiting' || room.black_player) return showStatus('That room is already full or the game has started.');
-      const { data: joined, error: joinError } = await onlineClient.from('chess_rooms')
-        .update({
-          black_player: onlineAuthUid,
-          black_username: activeAccountUsername || myProfile.username || 'Player',
-          status: 'playing'
-        })
-        .eq('room_code', code)
-        .eq('status', 'waiting')
-        .is('black_player', null)
-        .select()
-        .maybeSingle();
-      if (joinError || !joined) return showStatus('Someone else joined first, or the room is no longer available.');
+      const { data: joined, error: joinError } = await onlineClient.rpc('grandmaster_join_online_room', {
+        p_room_code: code
+      });
+      if (joinError || !joined) return showStatus(joinError ? (joinError.message || 'Could not join this game.') : 'Someone else joined first, or the room is no longer available.');
       await attachToRoom(joined, 'b', 'Private Room');
       showStatus('Connected! You are Black. The game is live.');
     }
@@ -7623,6 +7595,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
        <li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready. Tap it to reload into the latest version without reinstalling.</li>
        <li><strong>Online moves:</strong> opponent moves now highlight their origin and destination squares just like your own moves. The latest remote move is reconstructed from the previous position so the normal last-move highlight and animation can be used.</li>
        <li><strong>No bot takeover:</strong> online matches never start or run the computer opponent for a disconnected player. The game waits for that human player to reconnect or for the match to be ended.</li>
+       <li><strong>Online-only matchmaking:</strong> Quick Match and private rooms now reject offline hosts, and friend duel invitations are only available while the friend is online. Presence expires after two minutes without a live profile heartbeat.</li>
       <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter, added a fresh room-state check after live subscriptions connect, and added a polling fallback so White is notified even if the join event is missed. Room creation and joining now save the signed-in account username as a fallback.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
@@ -7635,7 +7608,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-no-online-bot-takeover-22';
+  const version = '2026-12-13-online-only-game-connection-23';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
