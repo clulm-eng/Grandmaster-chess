@@ -4566,7 +4566,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const style = String(
         isOpponentPiece
           ? (opponentPieceStyle || 'classic')
-          : (myProfile && myProfile.pieceStyle) || cloudEquippedPieceStyle || 'classic'
+          : cloudEquippedPieceStyle || (myProfile && myProfile.pieceStyle) || 'classic'
       ).toLowerCase();
       pieceDiv.dataset.pieceSkin = style;
       pieceDiv.classList.add('gm-piece-skin', 'gm-piece-skin-' + style);
