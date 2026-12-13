@@ -6054,9 +6054,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const bottomTagEl = document.getElementById('bottom-tag');
       const topEloEl = document.getElementById('top-elo');
       const bottomEloEl = document.getElementById('bottom-elo');
-      window.gmOnlinePlayerNames = onlineSide === 'w'
-        ? { top: opponentName, bottom: myName, topTag: 'OPPONENT', bottomTag: 'YOU', topColor: '#a855f7', bottomColor: '#38bdf8' }
-        : { top: myName, bottom: opponentName, topTag: 'YOU', bottomTag: 'OPPONENT', topColor: '#38bdf8', bottomColor: '#a855f7' };
+      // The board is rotated for Black, but the player's own bar stays below the board.
+      // Keep the opponent above and the signed-in player below for both colors.
+      window.gmOnlinePlayerNames = {
+        top: opponentName, bottom: myName,
+        topTag: 'OPPONENT', bottomTag: 'YOU',
+        topColor: '#a855f7', bottomColor: '#38bdf8'
+      };
       if (topNameEl) topNameEl.textContent = window.gmOnlinePlayerNames.top;
       if (bottomNameEl) bottomNameEl.textContent = window.gmOnlinePlayerNames.bottom;
       if (topTagEl) topTagEl.textContent = window.gmOnlinePlayerNames.topTag;
