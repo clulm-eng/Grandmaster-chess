@@ -4563,9 +4563,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const isOpponentPiece = !!window.gmBoardOnlineActive && !!boardOnlineSide &&
         ((boardOnlineSide === 'w' && piece.color === 'b') ||
          (boardOnlineSide === 'b' && piece.color === 'w'));
+      // Your equipped skin is local-player-only. Opponent pieces always stay classic.
       const style = String(
         isOpponentPiece
-          ? (opponentPieceStyle || 'classic')
+          ? 'classic'
           : cloudEquippedPieceStyle || (myProfile && myProfile.pieceStyle) || 'classic'
       ).toLowerCase();
       pieceDiv.dataset.pieceSkin = style;
