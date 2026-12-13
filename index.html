@@ -954,6 +954,14 @@ if ("serviceWorker" in navigator) {
       </div>
 
       <div class="lb-list" id="global-lb-list"></div>
+      <div style="border-top:1px solid var(--panel-border);padding-top:9px;display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:12px;">♟ Players</strong>
+          <span id="gm-player-count" style="font-size:10px;color:var(--text-muted);">Loading…</span>
+        </div>
+        <input id="gm-player-search" class="text-input" type="search" placeholder="Search players…" style="font-size:12px;padding:7px 9px;">
+        <div id="gm-player-directory" class="lb-list" style="max-height:210px;min-height:70px;"></div>
+      </div>
     </div>
   </aside>
 
@@ -2367,16 +2375,7 @@ if ("serviceWorker" in navigator) {
   // 6. GLOBAL ELO LEADERBOARD
   // =========================================================================
   const globalLeaderboardMap = new Map();
-  const SEED_PLAYERS = [
-    { uid: 'seed_magnus', username: 'Magnus_Bot', name: 'Magnus Engine', tag: 'WORLD CHAMP', tagColor: '#ec4899', elo: 2850, wins: 142, losses: 8, draws: 19, hasPlayed: true, updatedAt: 1700000000000 },
-    { uid: 'seed_hikaru', username: 'Hikaru_Blitz', name: 'Speed Demon', tag: 'GRANDMASTER', tagColor: '#f59e0b', elo: 2740, wins: 118, losses: 14, draws: 12, hasPlayed: true, updatedAt: 1700000000000 },
-    { uid: 'seed_tactician', username: 'TacticalQueen', name: 'Anya', tag: 'MASTER', tagColor: '#8ce02c', elo: 2120, wins: 64, losses: 29, draws: 9, hasPlayed: true, updatedAt: 1700000000000 },
-    { uid: 'seed_knight', username: 'KnightFork99', name: 'Marcus', tag: 'VIP', tagColor: '#22c55e', elo: 1580, wins: 31, losses: 24, draws: 5, hasPlayed: true, updatedAt: 1700000000000 },
-    { uid: 'seed_rookie', username: 'PawnStorm', name: 'Liam', tag: 'PLAYER', tagColor: '#38bdf8', elo: 1140, wins: 14, losses: 17, draws: 3, hasPlayed: true, updatedAt: 1700000000000 }
-  ];
-
   function initGlobalLeaderboard() {
-    SEED_PLAYERS.forEach(p => globalLeaderboardMap.set(p.uid, p));
     const savedLb = readStorageItem(GLOBAL_LB_KEY);
     if (Array.isArray(savedLb)) {
       savedLb.forEach(entry => {
@@ -2402,59 +2401,122 @@ if ("serviceWorker" in navigator) {
       .replace(/"/g, '&quot;');
   }
 
+  let livePlayers = [];
+  let liveLbChannel = null;
+  let liveLbClient = null;
+  let lastProfilePublishAt = 0;
+  let liveLbStarted = false;
+
   function renderGlobalLeaderboard() {
     const listEl = document.getElementById('global-lb-list');
     const rankNumEl = document.getElementById('lb-my-rank-num');
     const myEloEl = document.getElementById('lb-my-elo-val');
+    const directoryEl = document.getElementById('gm-player-directory');
+    const countEl = document.getElementById('gm-player-count');
+    const searchEl = document.getElementById('gm-player-search');
     if (!listEl) return;
 
-    globalLeaderboardMap.set(MY_PLAYER_UID, {
-      uid: MY_PLAYER_UID,
-      username: myProfile.username,
-      name: myProfile.name,
-      tag: myProfile.tag,
-      tagColor: myProfile.tagColor,
-      elo: playerElo,
-      wins: eloStats.wins || 0,
-      losses: eloStats.losses || 0,
-      draws: eloStats.draws || 0,
-      hasPlayed: true,
-      updatedAt: Date.now()
-    });
-    writeStorageItem(GLOBAL_LB_KEY, Array.from(globalLeaderboardMap.values()));
-
-    const sorted = Array.from(globalLeaderboardMap.values())
-      .filter(p => p && (p.hasPlayed || p.uid === MY_PLAYER_UID))
-      .sort((a, b) => (b.elo || 800) - (a.elo || 800));
-
-    const myIdx = sorted.findIndex(p => p.uid === MY_PLAYER_UID);
+    const sorted = livePlayers.slice().sort((a, b) => (b.elo || 800) - (a.elo || 800));
+    const myKey = String(activeAccountUsername || myProfile.username || '').trim().replace(/^@+/, '').toLowerCase();
+    const myIdx = myKey ? sorted.findIndex(p => String(p.username || '').toLowerCase() === myKey) : -1;
     if (rankNumEl) rankNumEl.textContent = myIdx >= 0 ? `#${myIdx + 1}` : '#--';
     if (myEloEl) myEloEl.textContent = `${playerElo} Elo`;
 
     listEl.innerHTML = '';
+    if (!sorted.length) {
+      listEl.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px;text-align:center;">No registered players yet. Sign in to appear here.</div>';
+    }
     sorted.slice(0, 25).forEach((p, idx) => {
-      const isMe = p.uid === MY_PLAYER_UID;
+      const isMe = myKey && String(p.username || '').toLowerCase() === myKey;
       const row = document.createElement('div');
       row.className = 'lb-row' + (isMe ? ' is-me' : '');
-
       const rankCls = idx === 0 ? 'top-1' : (idx === 1 ? 'top-2' : (idx === 2 ? 'top-3' : ''));
       const rankLabel = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
-      const badgeBg = hexToRgba(p.tagColor || '#38bdf8', 0.22);
-
       row.innerHTML = `
         <div class="lb-rank ${rankCls}">${rankLabel}</div>
         <div class="lb-user-info">
-          <div class="lb-name-line">
-            <span class="player-tag-badge" style="background:${badgeBg}; color:${escapeHtml(p.tagColor || '#38bdf8')}; font-size:9px; padding:1px 4px; margin-right:3px;">${escapeHtml(p.tag || 'PLAYER')}</span>
-            <span class="lb-name">${escapeHtml(p.name || p.username)}</span>
-          </div>
-          <div style="font-size:10px; color:var(--text-muted);">@${escapeHtml(p.username)} &bull; ${p.wins || 0}W/${p.losses || 0}L</div>
+          <div class="lb-name-line"><span class="lb-name">${escapeHtml(p.display_name || p.username)}</span></div>
+          <div style="font-size:10px;color:var(--text-muted);">@${escapeHtml(p.username)} &bull; ${p.wins || 0}W/${p.losses || 0}L</div>
         </div>
-        <div class="lb-elo">${p.elo}</div>
-      `;
+        <div class="lb-elo">${Number(p.elo) || 800}</div>`;
       listEl.appendChild(row);
     });
+
+    if (directoryEl) {
+      const query = String(searchEl ? searchEl.value : '').trim().replace(/^@+/, '').toLowerCase();
+      const filtered = sorted.filter(p => !query || String(p.username || '').toLowerCase().includes(query) || String(p.display_name || '').toLowerCase().includes(query));
+      directoryEl.innerHTML = '';
+      if (!filtered.length) directoryEl.innerHTML = '<div style="padding:10px;color:var(--text-muted);font-size:12px;">No players match that search.</div>';
+      filtered.slice(0, 100).forEach(p => {
+        const online = p.last_seen && (Date.now() - new Date(p.last_seen).getTime() < 120000);
+        const row = document.createElement('div');
+        row.className = 'lb-row';
+        row.innerHTML = `<div style="width:8px;height:8px;border-radius:50%;background:${online ? '#22c55e' : '#737373'};flex:0 0 auto;"></div>
+          <div class="lb-user-info"><div class="lb-name">${escapeHtml(p.display_name || p.username)}</div>
+          <div style="font-size:10px;color:var(--text-muted);">@${escapeHtml(p.username)} &bull; ${p.elo || 800} Elo</div></div>
+          <span style="font-size:10px;color:${online ? '#4ade80' : 'var(--text-muted)'};">${online ? 'Online' : 'Offline'}</span>`;
+        directoryEl.appendChild(row);
+      });
+      if (countEl) countEl.textContent = `${sorted.length} players`;
+    }
   }
+
+  async function refreshLiveLeaderboard() {
+    if (!liveLbClient) return;
+    const { data, error } = await liveLbClient.rpc('get_grandmaster_public_players');
+    if (error) {
+      const listEl = document.getElementById('global-lb-list');
+      if (listEl && !livePlayers.length) listEl.innerHTML = '<div style="padding:10px;color:#fca5a5;font-size:12px;">Live leaderboard setup needed. Run live-global-leaderboard-setup.sql in Supabase.</div>';
+      return;
+    }
+    livePlayers = Array.isArray(data) ? data : [];
+    renderGlobalLeaderboard();
+  }
+
+  async function publishMyLiveProfile(force = false) {
+    if (!liveLbClient || !activeAccountUsername) return;
+    const now = Date.now();
+    if (!force && now - lastProfilePublishAt < 25000) return;
+    lastProfilePublishAt = now;
+    const { data: sessionData } = await liveLbClient.auth.getSession();
+    if (!sessionData || !sessionData.session) return;
+    const { error } = await liveLbClient.rpc('save_grandmaster_public_profile', {
+      p_display_name: myProfile.name || myProfile.username,
+      p_elo: Number(playerElo) || 800,
+      p_peak_elo: Math.max(Number(playerElo) || 800, Number(eloStats.peak) || 800),
+      p_wins: Number(eloStats.wins) || 0,
+      p_losses: Number(eloStats.losses) || 0,
+      p_draws: Number(eloStats.draws) || 0
+    });
+    if (error) console.warn('Live profile publish failed:', error.message);
+  }
+
+  function startLiveLeaderboard() {
+    if (liveLbStarted || !window.gmSupabase) return;
+    liveLbStarted = true;
+    liveLbClient = window.gmSupabase;
+    refreshLiveLeaderboard();
+    publishMyLiveProfile(true);
+    if (liveLbClient.channel) {
+      liveLbChannel = liveLbClient.channel('grandmaster-live-public-profiles')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'grandmaster_public_profiles' }, () => refreshLiveLeaderboard())
+        .subscribe();
+    }
+    setInterval(() => {
+      publishMyLiveProfile(false);
+      refreshLiveLeaderboard();
+    }, 15000);
+  }
+
+  const playerSearchInput = document.getElementById('gm-player-search');
+  if (playerSearchInput) playerSearchInput.addEventListener('input', renderGlobalLeaderboard);
+  const waitForLiveLeaderboardClient = setInterval(() => {
+    if (window.gmSupabase) {
+      clearInterval(waitForLiveLeaderboardClient);
+      startLiveLeaderboard();
+    }
+  }, 300);
+  setTimeout(() => clearInterval(waitForLiveLeaderboardClient), 20000);
 
   const lbSidebar = document.getElementById('leaderboard-sidebar');
   const toggleLbBtn = document.getElementById('toggle-lb-btn');
@@ -2798,6 +2860,7 @@ if ("serviceWorker" in navigator) {
     } catch (_) {}
     syncActiveAccountSnapshot();
     updateAccountUI();
+    publishMyLiveProfile(false);
   }
 
   function saveActiveGameState() {
