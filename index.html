@@ -1887,6 +1887,15 @@ if ("serviceWorker" in navigator) {
           <span>&#129302; Continuous Auto-Play</span>
           <span id="autoplay-state">OFF</span>
         </div>
+        <div class="tag-giver-box" id="autoplay-strength-control" style="border-color:#8ce02c;">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+            <label for="autoplay-elo-slider" style="font-size:12px;font-weight:800;color:#8ce02c;">Auto-Play Strength</label>
+            <strong id="autoplay-elo-value" style="font-size:12px;color:#fff;">1200 Elo</strong>
+          </div>
+          <input id="autoplay-elo-slider" type="range" min="400" max="2400" step="100" value="1200" style="width:100%;accent-color:#8ce02c;">
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);"><span>400 Beginner</span><span>1400 Club</span><span>2400 Expert</span></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Controls how deeply Auto-Play searches before choosing a move. Elo is an approximate strength setting.</div>
+        </div>
         <button type="button" id="mod-best-move" style="border-color:#00e5ff; color:#00e5ff;">&#128161; Highlight Best Move</button>
         <button type="button" id="mod-all-queens">&#9813; All Pawns &rarr; Queens</button>
         <button type="button" id="mod-nuke-enemy">&#128165; Clear Enemy Pieces</button>
@@ -3948,6 +3957,17 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     saveActiveGameState();
   }
 
+  const autoPlayEloSlider = document.getElementById('autoplay-elo-slider');
+  const autoPlayEloValue = document.getElementById('autoplay-elo-value');
+  function getAutoPlayElo() { return autoPlayEloSlider ? Number(autoPlayEloSlider.value) : 1200; }
+  function getAutoPlayDepth() {
+    const rating = getAutoPlayElo();
+    return rating < 1000 ? 1 : rating < 1800 ? 2 : 3;
+  }
+  function updateAutoPlayStrengthLabel() {
+    if (autoPlayEloValue) autoPlayEloValue.textContent = getAutoPlayElo().toLocaleString() + ' Elo';
+  }
+  if (autoPlayEloSlider) autoPlayEloSlider.addEventListener('input', updateAutoPlayStrengthLabel);
   const botEloSlider = document.getElementById('bot-elo-slider');
   const botEloValue = document.getElementById('bot-elo-value');
   const botEloControl = document.getElementById('bot-elo-control');
@@ -4065,7 +4085,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       mods.autoPlayTimer = null;
       if (!ownerUnlocked || !mods.autoPlay || gameOver || aiThinking || reviewIndex !== null) return;
       if (engine.turn !== targetSide) return;
-      const best = findBestMove(engine, 3);
+      const best = findBestMove(engine, getAutoPlayDepth());
       if (best && !gameOver) executeMove(best);
     }, 300);
   }
