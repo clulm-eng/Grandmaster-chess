@@ -4204,12 +4204,13 @@ if ("serviceWorker" in navigator) {
     const btn = document.getElementById('open-admin-btn');
     const login = document.getElementById('admin-login-panel');
     const tools = document.getElementById('admin-tools-panel');
+    const hasAdminMenuAccess = !!gmAdminVerified || !!gmOwnerVerified;
     if (btn) {
       btn.classList.remove('hidden');
-      btn.textContent = gmAdminVerified ? '♟ Admin Menu' : '♙ Admin Login';
+      btn.textContent = hasAdminMenuAccess ? '♟ Admin Menu' : '♙ Admin Login';
     }
-    if (login) login.classList.toggle('hidden', !!gmAdminVerified);
-    if (tools) tools.classList.toggle('hidden', !gmAdminVerified);
+    if (login) login.classList.toggle('hidden', hasAdminMenuAccess);
+    if (tools) tools.classList.toggle('hidden', !hasAdminMenuAccess);
   }  async function refreshRemotePlayerTags() {
     const client = window.gmSupabase;
     if (!client || !myProfile.username) return;
@@ -4819,7 +4820,17 @@ if ("serviceWorker" in navigator) {
     if (!client) throw new Error('Secure connection is still loading.');
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) throw new Error('Sign in with the Admin account.');
-    // Authorization is based on the authenticated Supabase UID, just like Owner access.
+    // The Owner account is also allowed to use the Admin tools.
+    const { data: ownerAccess, error: ownerError } = await client.rpc('is_grandmaster_owner');
+    if (!ownerError && ownerAccess === true) {
+      gmOwnerVerified = true;
+      gmAdminVerified = true;
+      updateOwnerButtonVisibility();
+      updateAdminButtonVisibility();
+      if (adminAuthStatus) adminAuthStatus.textContent = 'Owner access verified. Admin tools unlocked.';
+      return client;
+    }
+    // Otherwise, require the separately approved Admin account.
     const { data, error } = await client.rpc('is_grandmaster_admin');
     if (error || data !== true) throw new Error('This account has not been approved by the Owner yet.');
     gmAdminVerified = true;
