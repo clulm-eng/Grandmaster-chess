@@ -4446,7 +4446,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         sq.style.cssText += ';position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;';
 
         if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) sq.classList.add('last-move');
-        if (selectedSq && selectedSq.r === r && selectedSq.c === c) sq.classList.add('selected');
+        if (selectedSq && selectedSq.r === r && selectedSq.c === c) { sq.classList.add('selected'); sq.style.outline = '4px solid #ffd700'; sq.style.outlineOffset = '-4px'; sq.style.boxShadow = 'inset 0 0 0 999px rgba(255, 215, 0, .22), inset 0 0 22px rgba(255, 215, 0, .85)'; }
         if (kingSq && kingSq.r === r && kingSq.c === c) sq.classList.add('in-check');
 
         if (vc === 0) {
@@ -4489,8 +4489,25 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
         const targetMove = destMoves.find(m => m.toR === r && m.toC === c);
         if (targetMove) {
+          const isCaptureTarget = Boolean(piece || targetMove.enPassant);
           const marker = document.createElement('div');
-          marker.className = (piece || targetMove.enPassant) ? 'capture-ring' : 'move-dot';
+          marker.className = isCaptureTarget ? 'capture-ring' : 'move-dot';
+          marker.setAttribute('aria-hidden', 'true');
+          marker.style.position = 'absolute';
+          marker.style.zIndex = '8';
+          marker.style.pointerEvents = 'none';
+          if (isCaptureTarget) {
+            marker.style.inset = '5%';
+            marker.style.border = '5px solid rgba(0, 210, 90, .95)';
+            marker.style.borderRadius = '50%';
+            marker.style.boxShadow = '0 0 0 2px rgba(0,0,0,.45), inset 0 0 12px rgba(0,210,90,.25)';
+          } else {
+            marker.style.width = '25%';
+            marker.style.height = '25%';
+            marker.style.borderRadius = '50%';
+            marker.style.background = 'rgba(0, 190, 75, .78)';
+            marker.style.boxShadow = '0 0 0 2px rgba(255,255,255,.85), 0 0 12px rgba(0,190,75,.9)';
+          }
           sq.appendChild(marker);
         }
 
@@ -4539,9 +4556,23 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         sq.className = `square ${((r+c)%2===0)?'light':'dark'}`;
         sq.dataset.r=String(r); sq.dataset.c=String(c);
         sq.style.cssText='position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;';
+        if (selectedSq && selectedSq.r === r && selectedSq.c === c) {
+          sq.classList.add('selected');
+          sq.style.outline='4px solid #ffd700';
+          sq.style.outlineOffset='-4px';
+          sq.style.boxShadow='inset 0 0 0 999px rgba(255,215,0,.22), inset 0 0 22px rgba(255,215,0,.85)';
+        }
         if (vc===0) { const n=document.createElement('span'); n.className='coord-rank'; n.textContent=String(8-r); sq.appendChild(n); }
         if (vr===7) { const n=document.createElement('span'); n.className='coord-file'; n.textContent=FILES[c]; sq.appendChild(n); }
         const piece = engine && engine.board && engine.board[r] ? engine.board[r][c] : null;
+        const legalTarget = selectedSq && Array.isArray(legalMovesCache) ? legalMovesCache.find(m => m.fromR===selectedSq.r && m.fromC===selectedSq.c && m.toR===r && m.toC===c) : null;
+        if (legalTarget) {
+          const marker=document.createElement('div');
+          const capture=Boolean(piece || legalTarget.enPassant);
+          marker.className=capture?'capture-ring':'move-dot';
+          marker.style.cssText=capture?'position:absolute;inset:5%;border:5px solid rgba(0,210,90,.95);border-radius:50%;z-index:8;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.45);':'position:absolute;width:25%;height:25%;border-radius:50%;background:rgba(0,190,75,.78);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 12px rgba(0,190,75,.9);z-index:8;pointer-events:none;';
+          sq.appendChild(marker);
+        }
         if (piece) {
           const el=document.createElement('div'); el.className='piece';
           el.style.cssText='width:86%;height:86%;display:flex;align-items:center;justify-content:center;pointer-events:none;';
