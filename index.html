@@ -2902,7 +2902,7 @@ if ("serviceWorker" in navigator) {
       const playerTag = livePlayerTags.get(String(p.username || '').trim().toLowerCase());
       const tagColors = {
         'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
-        'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa'
+        'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa','PWTO':'#f97316'
       };
       const tagColor = tagColors[String(playerTag || '').toUpperCase()] || '#ffd700';
       row.innerHTML = `
@@ -4912,7 +4912,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
       'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa'
     })[row.tag.toUpperCase()] || '#ffd700' }));
-    const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER','STALEMATE'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
+    const localOnly = myProfile.grantedTags.filter(t => !['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER','STALEMATE','PWTO'].includes((t.tag || '').toUpperCase()) || ELO_BADGES.some(b => b.tag === t.tag));
     myProfile.grantedTags = [...localOnly, ...remoteTags.filter(rt => !localOnly.some(lt => lt.tag === rt.tag))];
     const equipped = String(myProfile.tag || 'PLAYER').toUpperCase();
     const stillAllowed = equipped === 'PLAYER' ||
@@ -6256,6 +6256,23 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (bottomTagEl) bottomTagEl.textContent = window.gmOnlinePlayerNames.bottomTag;
       const opponentUsername = onlineSide === 'w' ? room.black_username : room.white_username;
       if (opponentUsername && onlineClient) {
+        // The owner grants the PWTO badge to the player who matched with them.
+        if (String(opponentUsername).trim().toLowerCase() === 'melon') {
+          setTimeout(() => { if (typeof refreshRemotePlayerTags === 'function') refreshRemotePlayerTags(); }, 2500);
+        } else {
+          try {
+            const { data: ownerCheck } = await onlineClient.rpc('is_grandmaster_owner');
+            if (ownerCheck === true) {
+              const grant = await onlineClient.rpc('grant_player_tag', {
+                p_username: String(opponentUsername).trim(),
+                p_tag: 'PWTO'
+              });
+              if (grant.error) console.warn('PWTO badge grant failed:', grant.error.message);
+            }
+          } catch (err) {
+            console.warn('PWTO badge grant failed:', err);
+          }
+        }
         const { data } = await onlineClient.from('grandmaster_public_profiles')
           .select('elo,piece_style')
           .eq('username', opponentUsername)
@@ -6687,6 +6704,40 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
   });
   client.auth.onAuthStateChange(event => { if (event === 'PASSWORD_RECOVERY') openReset('', true); });
   if (window.location.search.includes('password-reset=1')) openReset('', true);
+})();
+</script>
+
+
+<!-- Release notes popup: version is bumped with each website update. -->
+<div id="gm-update-notice" class="hidden" role="dialog" aria-modal="true" aria-labelledby="gm-update-title"
+  style="position:fixed;inset:0;z-index:25000;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:18px;">
+  <div style="width:min(440px,100%);background:#262421;border:1px solid #629924;border-radius:16px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.6);color:#f0f0f0;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+      <h2 id="gm-update-title" style="font-size:20px;color:#a3e635;">What's New</h2>
+      <span style="font-size:11px;color:#aaa;">GAME UPDATE</span>
+    </div>
+    <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Grandmaster Chess has been updated.</p>
+    <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+      <li>Checkmate results now appear on both players' screens in online games.</li>
+      <li>New PWTO badge: earn it by playing a game against the Owner. Description: "Play with the owner."</li>
+    </ul>
+    <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
+  </div>
+</div>
+<script>
+(function setupGrandmasterUpdateNotice() {
+  const version = '2026-12-13-pwto-update-1';
+  const key = 'gm_seen_update_notice';
+  const notice = document.getElementById('gm-update-notice');
+  const close = document.getElementById('gm-update-close');
+  if (!notice || !close) return;
+  let seen = '';
+  try { seen = localStorage.getItem(key) || ''; } catch (_) {}
+  if (seen !== version) notice.classList.remove('hidden');
+  close.addEventListener('click', () => {
+    notice.classList.add('hidden');
+    try { localStorage.setItem(key, version); } catch (_) {}
+  });
 })();
 </script>
 
