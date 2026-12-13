@@ -2438,6 +2438,7 @@ if ("serviceWorker" in navigator) {
   }
 
   let livePlayers = [];
+  let livePlayerTags = new Map();
   let liveLbChannel = null;
   let liveLbClient = null;
   let lastProfilePublishAt = 0;
@@ -2471,10 +2472,16 @@ if ("serviceWorker" in navigator) {
       row.className = 'lb-row' + (isMe ? ' is-me' : '');
       const rankCls = idx === 0 ? 'top-1' : (idx === 1 ? 'top-2' : (idx === 2 ? 'top-3' : ''));
       const rankLabel = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+      const playerTag = livePlayerTags.get(String(p.username || '').trim().toLowerCase());
+      const tagColors = {
+        'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
+        'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+      };
+      const tagColor = tagColors[String(playerTag || '').toUpperCase()] || '#ffd700';
       row.innerHTML = `
         <div class="lb-rank ${rankCls}">${rankLabel}</div>
         <div class="lb-user-info">
-          <div class="lb-name-line"><span class="lb-name">${escapeHtml(p.display_name || p.username)}</span></div>
+          <div class="lb-name-line"><span class="lb-name">${escapeHtml(p.display_name || p.username)}</span>${playerTag ? `<span class="player-tag-badge" style="color:${tagColor};background:${hexToRgba(tagColor,0.16)};border-color:${hexToRgba(tagColor,0.5)};margin-right:0;">${escapeHtml(playerTag)}</span>` : ''}</div>
           <div style="font-size:10px;color:var(--text-muted);">@${escapeHtml(p.username)} &bull; ${p.wins || 0}W/${p.losses || 0}L</div>
         </div>
         <div class="lb-elo">${Number(p.elo) || 800}</div>`;
@@ -2509,6 +2516,16 @@ if ("serviceWorker" in navigator) {
       return;
     }
     livePlayers = Array.isArray(data) ? data : [];
+    const { data: tagRows, error: tagError } = await liveLbClient
+      .from('grandmaster_player_tags')
+      .select('username,tag');
+    if (!tagError && Array.isArray(tagRows)) {
+      livePlayerTags = new Map();
+      tagRows.forEach(row => {
+        const key = String(row.username || '').trim().toLowerCase();
+        if (key && !livePlayerTags.has(key)) livePlayerTags.set(key, String(row.tag || ''));
+      });
+    }
     renderGlobalLeaderboard();
   }
 
