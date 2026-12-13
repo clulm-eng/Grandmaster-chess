@@ -7215,18 +7215,34 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-bot-classic-skin-update-11';
+  const version = '2026-12-13-bot-classic-skin-update-12';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
   if (!notice || !close) return;
-  let seen = '';
-  try { seen = localStorage.getItem(key) || ''; } catch (_) {}
-  if (seen !== version) notice.classList.remove('hidden');
-  close.addEventListener('click', () => {
-    notice.classList.add('hidden');
-    try { localStorage.setItem(key, version); } catch (_) {}
-  });
+  const showNotice = () => {
+    let seen = '';
+    try { seen = localStorage.getItem(key) || ''; } catch (_) {}
+    if (seen !== version) {
+      notice.classList.remove('hidden');
+      notice.style.display = 'flex';
+      notice.setAttribute('aria-hidden', 'false');
+    }
+  };
+  const initialize = () => {
+    showNotice();
+    close.addEventListener('click', () => {
+      notice.classList.add('hidden');
+      notice.style.display = 'none';
+      notice.setAttribute('aria-hidden', 'true');
+      try { localStorage.setItem(key, version); } catch (_) {}
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize, { once: true });
+  } else {
+    initialize();
+  }
 })();
 </script>
 
