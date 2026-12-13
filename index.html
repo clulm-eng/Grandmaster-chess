@@ -4634,16 +4634,12 @@ function mergeAccountsMaps(baseMap, incomingMap) {
             const quality = lastClassification.cls;
             const qualityBadge = document.createElement('div');
             qualityBadge.className = 'move-quality-on-piece move-quality-' + quality.key;
-            qualityBadge.textContent = quality.symbol + ' ' + (quality.label === 'Great Move' ? 'GREAT' :
-              quality.label === 'Best Move' ? 'BEST' :
-              quality.label === 'Excellent' ? 'EXCELLENT' :
-              quality.label === 'Brilliant' ? 'BRILLIANT' :
-              quality.label === 'Good' ? 'GOOD' :
-              quality.label === 'Book Move' ? 'BOOK' :
-              quality.label.toUpperCase());
+            // Keep the on-piece marker compact: board squares intentionally clip overflow,
+            // so a full text label would be cut off on phone-sized boards.
+            qualityBadge.textContent = quality.symbol;
             qualityBadge.title = quality.label + ': ' + (lastClassification.comment || '');
             qualityBadge.setAttribute('aria-label', qualityBadge.title);
-            qualityBadge.style.cssText = 'position:absolute;top:1px;right:1px;z-index:9999;max-width:100%;padding:3px 5px;border:1px solid rgba(255,255,255,.95);border-radius:6px;background:' + quality.color + ';color:#fff;font:900 clamp(9px,2.1vw,12px)/1.1 Arial,sans-serif;letter-spacing:.2px;text-shadow:0 1px 2px rgba(0,0,0,.85);box-shadow:0 2px 6px rgba(0,0,0,.65);white-space:nowrap;pointer-events:none;overflow:visible;';
+            qualityBadge.style.cssText = 'position:absolute;top:2px;right:2px;z-index:30;width:clamp(16px,42%,22px);height:clamp(16px,42%,22px);box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.98);border-radius:50%;background:' + quality.color + ';color:#fff;font:900 clamp(8px,1.8vw,11px)/1 Arial,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.9);box-shadow:0 1px 5px rgba(0,0,0,.7);white-space:nowrap;pointer-events:none;overflow:hidden;';
             sq.appendChild(qualityBadge);
           }
         }
@@ -6999,14 +6995,14 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Fixed Admin Freeze so it actually blocks the opponent's turn, and fixed moderation bans to remove players from active games as well as block future online play.</li>
       <li>Fixed private-room joining to use the signed-in player's account ID.</li>
       <li>Owner tag grants now support the full badge list, while keeping Founder reserved for the Owner. Added an Owner sign-out button.</li>
-      <li>Every move now gets a quality label on the top-right of the moved piece: Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake or Blunder.</li>
+      <li>Move-quality markers now fit inside each board square on mobile; tap/hover the marker for its full label, and the analysis panel shows the full move grade.</li>
     </ul>
     <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-move-quality-labels-4';
+  const version = '2026-12-13-move-quality-labels-5';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
