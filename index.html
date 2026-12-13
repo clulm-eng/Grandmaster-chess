@@ -1362,6 +1362,14 @@ if ("serviceWorker" in navigator) {
         </div>
       </div>
 
+      <div class="tag-giver-box" style="border-color:#fbbf24;">
+        <span style="font-size:12px;font-weight:800;color:#fbbf24;">♜ OWNER ELO CONTROL</span>
+        <input id="gm-elo-username" type="text" maxlength="18" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;margin-top:8px;">
+        <input id="gm-elo-value" type="number" min="100" max="100000" step="1" placeholder="New Elo (100–100000)" style="width:100%;padding:10px;margin-top:8px;">
+        <button type="button" id="gm-set-elo" style="width:100%;margin-top:8px;">Set Player Elo</button>
+        <div id="gm-elo-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;">Only the verified Owner can change a player's online Elo.</div>
+      </div>
+
       <div class="mod-grid">
         <div class="mod-toggle" id="mod-godmode">
           <span>God Mode (Immortal King)</span>
@@ -2366,6 +2374,7 @@ if ("serviceWorker" in navigator) {
 
   let eloAppliedThisGame = false;
   let lastEloDelta = null;
+  let onlineEloFinalizeHandler = null;
 
   let MY_PLAYER_UID = readStorageItem(PLAYER_UID_KEY);
   if (!MY_PLAYER_UID || typeof MY_PLAYER_UID !== 'string') {
@@ -2523,6 +2532,22 @@ if ("serviceWorker" in navigator) {
       return;
     }
     livePlayers = Array.isArray(data) ? data : [];
+    if (activeAccountUsername) {
+      const ownOnlineProfile = livePlayers.find(p => String(p.username || '').toLowerCase() === String(activeAccountUsername).toLowerCase());
+      if (ownOnlineProfile && Number.isFinite(Number(ownOnlineProfile.elo))) {
+        const serverStats = {
+          wins: Number(ownOnlineProfile.wins) || 0,
+          losses: Number(ownOnlineProfile.losses) || 0,
+          draws: Number(ownOnlineProfile.draws) || 0,
+          peak: Number(ownOnlineProfile.peak_elo) || Number(ownOnlineProfile.elo) || 800
+        };
+        if (Number(playerElo) !== Number(ownOnlineProfile.elo) ||
+            Number(eloStats.wins) !== serverStats.wins || Number(eloStats.losses) !== serverStats.losses ||
+            Number(eloStats.draws) !== serverStats.draws || Number(eloStats.peak) < serverStats.peak) {
+          savePersistentElo(Number(ownOnlineProfile.elo), serverStats);
+        }
+      }
+    }
     const { data: tagRows, error: tagError } = await liveLbClient
       .from('grandmaster_player_tags')
       .select('username,tag');
@@ -3212,6 +3237,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     statusBanner.classList.add('alert');
     updateCheckmateBoardOverlay(message);
     sfx.end();
+    if (onlineEloFinalizeHandler) {
+      try { onlineEloFinalizeHandler(message); } catch (err) { console.warn('Online Elo finalization failed:', err); }
+    }
     saveActiveGameState();
   }
 
@@ -4974,6 +5002,25 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   const removeTagBtn = document.getElementById('gm-remove-tag');
   if (grantTagBtn) grantTagBtn.addEventListener('click', () => changeRemotePlayerTag(false));
   if (removeTagBtn) removeTagBtn.addEventListener('click', () => changeRemotePlayerTag(true));
+  const setPlayerEloBtn = document.getElementById('gm-set-elo');
+  if (setPlayerEloBtn) setPlayerEloBtn.addEventListener('click', async () => {
+    const username = document.getElementById('gm-elo-username').value.trim().replace(/^@+/, '');
+    const eloValue = Number(document.getElementById('gm-elo-value').value);
+    const eloStatus = document.getElementById('gm-elo-status');
+    if (!username) { eloStatus.textContent = 'Enter the player chess username.'; return; }
+    if (!Number.isInteger(eloValue) || eloValue < 100 || eloValue > 100000) {
+      eloStatus.textContent = 'Enter a whole-number Elo from 100 to 100000.'; return;
+    }
+    try {
+      const client = await verifyGrandmasterOwner();
+      const { data, error } = await client.rpc('owner_set_grandmaster_player_elo', {
+        p_username: username, p_elo: eloValue
+      });
+      if (error) throw error;
+      eloStatus.textContent = '@' + username + ' now has ' + Number(data) + ' Elo.';
+      await refreshLiveLeaderboard();
+    } catch (e) { eloStatus.textContent = e.message || 'Could not update player Elo.'; }
+  });
 
   document.getElementById('mod-godmode').addEventListener('click', () => {
     if (!ownerUnlocked) return;
@@ -5327,6 +5374,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let roomChannel = null;
     let matchmakingTimer = null;
     let matchmakingBusy = false;
+    let onlineEloSubmitStarted = false;
 
     const panel = document.createElement('div');
     panel.style.cssText = 'width:100%;flex:0 0 100%;box-sizing:border-box;max-width:600px;margin:18px auto;padding:16px;background:#18212e;color:white;border:1px solid #46556b;border-radius:14px;font-family:Arial,sans-serif;';
@@ -5387,6 +5435,52 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
     }
 
+    async function refreshMyOnlineElo() {
+      if (!onlineClient || !activeAccountUsername) return;
+      const { data, error } = await onlineClient.from('grandmaster_public_profiles')
+        .select('elo,peak_elo,wins,losses,draws')
+        .eq('username', activeAccountUsername).maybeSingle();
+      if (error || !data) return;
+      const stats = {
+        wins: Number(data.wins) || 0,
+        losses: Number(data.losses) || 0,
+        draws: Number(data.draws) || 0,
+        peak: Number(data.peak_elo) || Number(data.elo) || 800
+      };
+      if (Number(playerElo) !== Number(data.elo) ||
+          Number(eloStats.wins) !== stats.wins || Number(eloStats.losses) !== stats.losses ||
+          Number(eloStats.draws) !== stats.draws || Number(eloStats.peak) < stats.peak) {
+        savePersistentElo(Number(data.elo) || 800, stats);
+      }
+    }
+
+    async function submitOnlineEloResult(message) {
+      if (!onlineRoomCode || !onlineClient || onlineEloSubmitStarted) return;
+      const lower = String(message || '').toLowerCase();
+      let result = null;
+      if (lower.includes('draw') || lower.includes('stalemate')) result = 'draw';
+      else if (lower.includes('white wins')) result = 'white_win';
+      else if (lower.includes('black wins')) result = 'black_win';
+      if (!result) return;
+      onlineEloSubmitStarted = true;
+      try {
+        const { data, error } = await onlineClient.rpc('finish_grandmaster_online_game', {
+          p_room_code: onlineRoomCode, p_result: result
+        });
+        if (error) throw error;
+        await refreshMyOnlineElo();
+        const myDelta = onlineSide === 'w' ? Number(data.white_delta) : Number(data.black_delta);
+        showStatus(data.already_applied
+          ? 'Online result already recorded. Your Elo is synced.'
+          : 'Rated online game saved. Your Elo ' + (myDelta >= 0 ? '+' : '') + myDelta + '.');
+      } catch (e) {
+        onlineEloSubmitStarted = false;
+        showStatus('Online Elo was not recorded: ' + (e.message || 'Please check that both players are signed in.'));
+      }
+    }
+
+    onlineEloFinalizeHandler = submitOnlineEloResult;
+
     async function showMatchedOpponent(room) {
       if (!room || room.status !== 'playing' || !onlineSide) return;
       const opponentName = await getOpponentDisplayName(room, onlineSide);
@@ -5407,6 +5501,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      if (row.elo_applied && activeAccountUsername) await refreshMyOnlineElo();
       if (row.status === 'playing') {
         await showMatchedOpponent(row);
       } else if (row.status === 'finished') {
@@ -5462,6 +5557,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function attachToRoom(room, side, label) {
       stopMatchmaking();
+      onlineEloSubmitStarted = false;
       onlineRoomCode = room.room_code;
       onlineSide = side;
       // Match chess.com orientation: the side playing Black sees Black at the bottom.
@@ -5593,6 +5689,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function leaveOnlineGame() {
       stopMatchmaking();
+      onlineEloSubmitStarted = false;
+      onlineEloFinalizeHandler = null;
       if (onlineRoomCode && onlineClient) {
         await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
       }
