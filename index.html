@@ -6900,6 +6900,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let onlineSide = null;
     let spectatorMode = false;
     let liveGamesRefreshTimer = null;
+    let spectatorPresenceTimer = null;
     let receivingRemoteMove = false;
     let roomChannel = null;
     let matchmakingTimer = null;
@@ -7087,15 +7088,39 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       });
     }
 
+    async function getFreshOnlinePlayerIds(rooms) {
+      const playerIds = [...new Set((rooms || []).flatMap(room => [room.white_player, room.black_player]).filter(Boolean).map(String))];
+      if (!playerIds.length) return new Set();
+      const { data, error } = await onlineClient.from('grandmaster_public_profiles')
+        .select('user_id,last_seen').in('user_id', playerIds);
+      if (error) { console.warn('Could not verify live player presence:', error.message); return new Set(); }
+      const now = Date.now();
+      return new Set((data || []).filter(profile => {
+        const seenAt = profile.last_seen ? new Date(profile.last_seen).getTime() : 0;
+        return Number.isFinite(seenAt) && now - seenAt <= 120000 && now - seenAt >= -60000;
+      }).map(profile => String(profile.user_id)));
+    }
+
+    async function isRoomCurrentlyLive(room) {
+      if (!room || room.status !== 'playing' || room.room_type !== 'quick' || !room.white_player || !room.black_player || String(room.white_player) === String(room.black_player)) return false;
+      const freshPlayers = await getFreshOnlinePlayerIds([room]);
+      return freshPlayers.has(String(room.white_player)) && freshPlayers.has(String(room.black_player));
+    }
+
     async function refreshLiveGames() {
       if (!onlineClient || spectatorMode) return;
       const { data: sessionData, error: sessionError } = await onlineClient.auth.getSession();
       if (sessionError || !sessionData || !sessionData.session) {
-        liveGamesList.replaceChildren(); const msg=document.createElement('div'); msg.textContent='Sign in to watch live games.'; msg.style.cssText='padding:10px;color:#fbbf24;font-size:12px;'; liveGamesList.appendChild(msg); return;
+        liveGamesList.replaceChildren(); const msg = document.createElement('div'); msg.textContent = 'Sign in to watch live games.'; msg.style.cssText = 'padding:10px;color:#fbbf24;font-size:12px;'; liveGamesList.appendChild(msg); return;
       }
-      const { data, error } = await onlineClient.from('chess_rooms').select('room_code,white_username,black_username,san_history,updated_at,fen').eq('status','playing').eq('room_type','quick').order('updated_at',{ascending:false}).limit(25);
-      if (error) { liveGamesList.textContent='Could not load live games: '+error.message; return; }
-      renderLiveGames(data || []);
+      const { data, error } = await onlineClient.from('chess_rooms')
+        .select('room_code,white_player,black_player,white_username,black_username,san_history,updated_at,fen,room_type,status')
+        .eq('status','playing').eq('room_type','quick').order('updated_at',{ascending:false}).limit(50);
+      if (error) { liveGamesList.textContent = 'Could not load live games: ' + error.message; return; }
+      const rooms = data || [];
+      const freshPlayers = await getFreshOnlinePlayerIds(rooms);
+      const liveRooms = rooms.filter(room => room.white_player && room.black_player && String(room.white_player) !== String(room.black_player) && freshPlayers.has(String(room.white_player)) && freshPlayers.has(String(room.black_player))).slice(0,25);
+      renderLiveGames(liveRooms);
     }
 
     async function enterSpectatorMode(roomCode) {
@@ -7104,8 +7129,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { data: sessionData, error: sessionError } = await onlineClient.auth.getSession();
       if (sessionError || !sessionData || !sessionData.session) return showStatus('Sign in to watch live games.');
       showStatus('Opening live game...');
-      const { data: room, error } = await onlineClient.from('chess_rooms').select('*').eq('room_code',roomCode).eq('status','playing').maybeSingle();
-      if (error || !room) return showStatus('That game is no longer live. Refresh the game list.');
+      const { data: room, error } = await onlineClient.from('chess_rooms').select('*').eq('room_code',roomCode).eq('status','playing').eq('room_type','quick').maybeSingle();
+      if (error || !room || !(await isRoomCurrentlyLive(room))) return showStatus('That game is no longer live or one of its players is offline. Refresh the live games list.');
       stopMatchmaking(); stopLiveGamesRefresh(); spectatorMode=true; window.gmSpectatorMode=true; onlineEloSubmitStarted=false;
       onlineRoomCode=room.room_code; onlineSide=null; matchedRoomCode=null; opponentPieceStyle='classic'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); flipped=false; modeSelect.value='pvp'; initGame();
@@ -7118,10 +7143,21 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       boardEl.style.pointerEvents='none';
       ['new-game-btn','flip-btn','undo-btn','resign-btn','game-review-btn','mode-select','time-select'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=true;});
       showStatus('You are spectating. The board is read-only; moves update live.'); subscribeToRoom();
+      if (spectatorPresenceTimer) clearInterval(spectatorPresenceTimer);
+      spectatorPresenceTimer = setInterval(async () => {
+        if (!spectatorMode || !onlineRoomCode) return;
+        const { data: currentRoom, error: roomError } = await onlineClient.from('chess_rooms').select('*').eq('room_code', onlineRoomCode).maybeSingle();
+        if (roomError || !currentRoom || currentRoom.status !== 'playing' || !(await isRoomCurrentlyLive(currentRoom))) {
+          await leaveSpectatorMode();
+          showStatus('Stopped watching: the game ended or a player went offline.');
+        }
+      }, 30000);
     }
 
     async function leaveSpectatorMode() {
-      stopLiveGamesRefresh(); if (roomChannel && onlineClient) { await onlineClient.removeChannel(roomChannel); roomChannel=null; }
+      stopLiveGamesRefresh();
+      if (spectatorPresenceTimer) clearInterval(spectatorPresenceTimer);
+      spectatorPresenceTimer = null; if (roomChannel && onlineClient) { await onlineClient.removeChannel(roomChannel); roomChannel=null; }
       spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); window.gmOnlinePlayerNames=null; window.gmOnlineOpponentAvatarUrl=''; flipped=false; roomDisplay.textContent='';
       leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games'; liveGamesList.style.display='none'; setOnlineControls(false);
@@ -7705,7 +7741,8 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
        <li><strong>Online moves:</strong> opponent moves now highlight their origin and destination squares just like your own moves. The latest remote move is reconstructed from the previous position so the normal last-move highlight and animation can be used.</li>
        <li><strong>No bot takeover:</strong> online matches never start or run the computer opponent for a disconnected player. The game waits for that human player to reconnect or for the match to be ended.</li>
        <li><strong>Quick Match colors:</strong> each player is assigned White or Black from the room participant IDs, with a check that the two colors belong to different players.</li>
-       <li><strong>Watch Live Games:</strong> browse public Quick Match games and follow either player's moves in real time with a read-only spectator board.</li>\n      <li><strong>Online-only matchmaking:</strong> Quick Match and private rooms now reject offline hosts, and friend duel invitations are only available while the friend is online. Presence expires after two minutes without a live profile heartbeat.</li>
+       <li><strong>Watch Live Games:</strong> browse public Quick Match games and follow either player's moves in real time with a read-only spectator board.</li>
+       <li><strong>Live game filtering:</strong> only Quick Matches with both players recently online appear; spectator sessions stop when a player disconnects or the game ends.</li>\n      <li><strong>Online-only matchmaking:</strong> Quick Match and private rooms now reject offline hosts, and friend duel invitations are only available while the friend is online. Presence expires after two minutes without a live profile heartbeat.</li>
       <li><strong>Online matchmaking:</strong> fixed a one-way player-ID filter, added a fresh room-state check after live subscriptions connect, and added a polling fallback so White is notified even if the join event is missed. Room creation and joining now save the signed-in account username as a fallback.</li>
        <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
@@ -7718,7 +7755,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-live-game-spectator-mode-25';
+  const version = '2026-12-13-live-game-presence-filter-26';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
