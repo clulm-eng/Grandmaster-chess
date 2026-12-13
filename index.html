@@ -1292,6 +1292,7 @@ if ("serviceWorker" in navigator) {
       <button type="button" class="sidebar-tab-btn active" id="tab-moves-btn">&#9823; Moves</button>
       <button type="button" class="sidebar-tab-btn" id="tab-chat-btn">&#128172; Chat</button>
       <button type="button" class="sidebar-tab-btn" id="tab-index-btn">&#128214; Index</button>
+      <button type="button" class="sidebar-tab-btn" id="tab-shop-btn">&#128722; Shop</button>
     </div>
 
     <div class="history-container" id="history-container">
@@ -1320,6 +1321,18 @@ if ("serviceWorker" in navigator) {
       <div id="index-tags"></div>
       <div id="index-themes"></div>
       <div id="index-extras"></div>
+    </div>
+    <div class="chat-panel hidden" id="shop-panel" style="min-height:220px;max-height:420px;overflow-y:auto;padding:10px;gap:12px;">
+      <div style="font-weight:900;color:#facc15;font-size:15px;">&#128722; GRANDMASTER SHOP</div>
+      <div style="font-size:11px;color:var(--text-muted);">Unlock chess piece styles using your Peak Elo. Elo is never spent. Your purchases and equipped style save to your profile.</div>
+      <div id="sidebar-piece-shop" style="background:#151923;border:1px solid #475569;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#facc15;font-weight:900;">&#9823; CHESS PIECE SHOP</span>
+          <span id="sidebar-piece-shop-balance" style="font-size:11px;color:#facc15;font-weight:800;">Peak Elo: --</span>
+        </div>
+        <div id="sidebar-piece-shop-items" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;"></div>
+        <div id="sidebar-piece-shop-status" style="font-size:11px;color:var(--text-muted);"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -4450,15 +4463,19 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   const tabMovesBtn = document.getElementById('tab-moves-btn');
   const tabChatBtn = document.getElementById('tab-chat-btn');
   const tabIndexBtn = document.getElementById('tab-index-btn');
+  const tabShopBtn = document.getElementById('tab-shop-btn');
   const chatPanelEl = document.getElementById('chat-panel');
   const indexPanelEl = document.getElementById('index-panel');
+  const shopPanelEl = document.getElementById('shop-panel');
   function setSidebarTab(tab) {
-    [tabMovesBtn, tabChatBtn, tabIndexBtn].forEach(btn => btn && btn.classList.toggle('active', btn === tab));
+    [tabMovesBtn, tabChatBtn, tabIndexBtn, tabShopBtn].forEach(btn => btn && btn.classList.toggle('active', btn === tab));
     historyContainer.classList.toggle('hidden', tab !== tabMovesBtn);
     chatPanelEl.classList.toggle('hidden', tab !== tabChatBtn);
     if (indexPanelEl) indexPanelEl.classList.toggle('hidden', tab !== tabIndexBtn);
+    if (shopPanelEl) shopPanelEl.classList.toggle('hidden', tab !== tabShopBtn);
     if (tab === tabChatBtn) renderChatMessages();
     if (tab === tabIndexBtn) renderGameIndex();
+    if (tab === tabShopBtn) renderPieceShop();
   }
   const chatInputEl = document.getElementById('chat-input');
   const chatSendBtn = document.getElementById('chat-send-btn');
@@ -4467,6 +4484,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     tabMovesBtn.addEventListener('click', () => setSidebarTab(tabMovesBtn));
     tabChatBtn.addEventListener('click', () => setSidebarTab(tabChatBtn));
     if (tabIndexBtn) tabIndexBtn.addEventListener('click', () => setSidebarTab(tabIndexBtn));
+    if (tabShopBtn) tabShopBtn.addEventListener('click', () => setSidebarTab(tabShopBtn));
   }
   if (chatSendBtn && chatInputEl) {
     chatSendBtn.addEventListener('click', () => {
@@ -4627,10 +4645,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     {id:'ice',name:'Ice Crystal',price:900,icon:'❄️',desc:'Frosty crystal shine'}
   ];
   function renderPieceShop() {
-    const list = document.getElementById('piece-shop-items');
-    const balance = document.getElementById('piece-shop-balance');
-    const status = document.getElementById('piece-shop-status');
-    if (!list) return;
+    const shopTargets = [
+      { list: document.getElementById('piece-shop-items'), balance: document.getElementById('piece-shop-balance'), status: document.getElementById('piece-shop-status') },
+      { list: document.getElementById('sidebar-piece-shop-items'), balance: document.getElementById('sidebar-piece-shop-balance'), status: document.getElementById('sidebar-piece-shop-status') }
+    ].filter(target => target.list);
+    if (!shopTargets.length) return;
     if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
     if (!myProfile.ownedPieceStyles.includes('classic')) myProfile.ownedPieceStyles.unshift('classic');
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
@@ -4641,6 +4660,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     } else if (!myProfile.ownedPieceStyles.includes('royal')) {
       myProfile.ownedPieceStyles.push('royal');
     }
+    shopTargets.forEach(({list, balance, status}) => {
     if (balance) balance.textContent = 'Peak Elo: ' + peakElo;
     list.replaceChildren();
     PIECE_SHOP_ITEMS.forEach(item => {
@@ -4670,6 +4690,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         if(status)status.textContent=item.name+' unlocked and equipped! No Elo was spent.';
       });
       card.append(preview,name,desc,btn); list.appendChild(card);
+    });
     });
   }
 
