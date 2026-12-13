@@ -5416,11 +5416,14 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
 
       if (row.fen && row.fen !== engine.getFEN()) {
+        const previousMoveCount = sanHistory.length;
+        const incomingHistory = Array.isArray(row.san_history) ? row.san_history.slice() : [];
+        const opponentMadeMove = incomingHistory.length > previousMoveCount;
         receivingRemoteMove = true;
         try {
           engine.loadFEN(row.fen);
           legalMovesCache = engine.getLegalMoves();
-          sanHistory = Array.isArray(row.san_history) ? row.san_history.slice() : [];
+          sanHistory = incomingHistory;
           fenSnapshots = [row.fen];
           moveEvaluations = [];
           lastClassification = null;
@@ -5429,6 +5432,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           lastMove = null;
           gameOver = row.status === 'finished';
           renderAll();
+          if (opponentMadeMove) sfx.move();
         } catch (err) {
           showStatus('Could not sync the opponent position. Please rejoin the room.');
         } finally {
