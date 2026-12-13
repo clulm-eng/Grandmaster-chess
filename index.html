@@ -5327,10 +5327,32 @@ if ("serviceWorker" in navigator) {
       panel.querySelector('#gm-join').disabled = active;
     }
 
-    function updateFromRoom(row) {
+    async function getOpponentDisplayName(room, side) {
+      const opponentUsername = side === 'w' ? room.black_username : room.white_username;
+      if (!opponentUsername) return 'Opponent';
+      try {
+        const { data } = await onlineClient.from('grandmaster_public_profiles')
+          .select('display_name,username')
+          .eq('username', opponentUsername)
+          .maybeSingle();
+        return (data && data.display_name) || opponentUsername;
+      } catch (err) {
+        return opponentUsername;
+      }
+    }
+
+    async function showMatchedOpponent(room) {
+      if (!room || room.status !== 'playing' || !onlineSide) return;
+      const opponentName = await getOpponentDisplayName(room, onlineSide);
+      roomDisplay.textContent = '⚡ GAME FOUND! Playing against ' + opponentName +
+        ' — You are ' + (onlineSide === 'w' ? 'White' : 'Black') + '.';
+      showStatus('You got into a game! Your opponent is ' + opponentName + '.');
+    }
+
+    async function updateFromRoom(row) {
       if (!row) return;
       if (row.status === 'playing') {
-        showStatus(onlineSide === 'w' ? 'Opponent connected. You are White.' : 'Opponent connected. You are Black.');
+        await showMatchedOpponent(row);
       } else if (row.status === 'finished') {
         showStatus('This online game has ended.');
       } else if (row.status === 'waiting') {
@@ -5394,7 +5416,11 @@ if ("serviceWorker" in navigator) {
       roomDisplay.textContent = label + ': ' + onlineRoomCode + ' — You are ' + (side === 'w' ? 'White' : 'Black') + '.';
       setOnlineControls(true);
       subscribeToRoom();
-      showStatus(room.status === 'playing' ? 'Connected! Your opponent is in the game.' : 'Room created. Waiting for your opponent...');
+      if (room.status === 'playing') {
+        await showMatchedOpponent(room);
+      } else {
+        showStatus('Room created. Waiting for your opponent...');
+      }
     }
 
     async function createRoom(roomType) {
@@ -5460,7 +5486,6 @@ if ("serviceWorker" in navigator) {
 
         onlineClient.removeChannel(roomChannel);
         await attachToRoom(joined, 'b', 'Quick Match');
-        showStatus('Match found! You are Black. Game is live.');
         return true;
       } catch (err) {
         showStatus('Matchmaking issue: ' + (err.message || 'Please try again.'));
