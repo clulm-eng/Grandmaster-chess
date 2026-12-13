@@ -4337,6 +4337,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           if (svg) pieceDiv.innerHTML = svg;
           else { pieceDiv.textContent = ({K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'}[piece.type] || ''); pieceDiv.style.fontSize = 'min(9vw,56px)'; }
           const pieceStyle = myProfile.pieceStyle || 'classic';
+          if (pieceStyle === 'galaxy') {
+            pieceDiv.style.position = 'relative';
+            const starField = document.createElement('div');
+            starField.setAttribute('aria-hidden', 'true');
+            starField.style.cssText = 'position:absolute;inset:15% 25% 15% 25%;pointer-events:none;overflow:hidden;opacity:.98;mix-blend-mode:screen;background-image:radial-gradient(circle at 28% 30%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 70% 42%,#f5d0fe 0 1.2px,transparent 2px),radial-gradient(circle at 45% 68%,#bfdbfe 0 1px,transparent 1.8px),radial-gradient(circle at 78% 76%,#fff 0 .8px,transparent 1.6px),radial-gradient(circle at 18% 82%,#e9d5ff 0 1px,transparent 1.8px);background-size:100% 100%;filter:drop-shadow(0 0 2px #fff);';
+            pieceDiv.appendChild(starField);
+          }
           if (pieceStyle === 'royal') { pieceDiv.style.filter = 'brightness(1.12) sepia(1) saturate(5.5) hue-rotate(2deg) contrast(1.18) drop-shadow(0 0 2px #fff1a6) drop-shadow(0 0 6px #facc15) drop-shadow(0 0 12px #d97706)'; }
           else if (pieceStyle === 'neon') { pieceDiv.style.filter = 'drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 7px #2563eb)'; }
           else if (pieceStyle === 'shadow') { pieceDiv.style.filter = 'brightness(.72) drop-shadow(0 0 5px #a78bfa)'; }
