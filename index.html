@@ -2560,6 +2560,7 @@ if ("serviceWorker" in navigator) {
     liveLbClient = window.gmSupabase;
     refreshLiveLeaderboard();
     publishMyLiveProfile(true);
+    if (activeAccountUsername) syncBadgesAcrossDevices();
     if (liveLbClient.channel) {
       liveLbChannel = liveLbClient.channel('grandmaster-live-public-profiles')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'grandmaster_public_profiles' }, () => refreshLiveLeaderboard())
@@ -4150,7 +4151,57 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
     if (login) login.classList.toggle('hidden', hasAdminMenuAccess);
     if (tools) tools.classList.toggle('hidden', !hasAdminMenuAccess);
-  }  async function refreshRemotePlayerTags() {
+  }
+
+  async function syncBadgesAcrossDevices() {
+    const client = window.gmSupabase;
+    if (!client || !activeAccountUsername) return;
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData || !sessionData.session) return;
+      const usernameKey = activeAccountUsername.trim().toLowerCase();
+      const [profileResult, tagsResult] = await Promise.all([
+        client.from('grandmaster_public_profiles')
+          .select('elo,peak_elo,wins,losses,draws')
+          .ilike('username', activeAccountUsername)
+          .maybeSingle(),
+        client.from('grandmaster_player_tags')
+          .select('tag')
+          .eq('username', usernameKey)
+      ]);
+      if (!profileResult.error && profileResult.data) {
+        const cloud = profileResult.data;
+        const cloudPeak = Number(cloud.peak_elo) || Number(cloud.elo) || 800;
+        eloStats.peak = Math.max(Number(eloStats.peak) || 800, cloudPeak);
+      }
+      if (!tagsResult.error && Array.isArray(tagsResult.data)) {
+        const colors = {
+          'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
+          'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b'
+        };
+        const remoteTags = tagsResult.data.map(row => ({
+          tag: String(row.tag || '').toUpperCase(),
+          color: colors[String(row.tag || '').toUpperCase()] || '#ffd700'
+        })).filter(row => row.tag);
+        const systemTags = new Set(['FOUNDER','BETA TESTER','ADMIN','VIP','DEV','MOD','WORLD CHAMP','GRANDMASTER']);
+        const localTags = (myProfile.grantedTags || []).filter(tag =>
+          !systemTags.has(String(tag.tag || '').toUpperCase()) ||
+          ELO_BADGES.some(badge => badge.tag === String(tag.tag || '').toUpperCase())
+        );
+        myProfile.grantedTags = [...localTags, ...remoteTags.filter(remote =>
+          !localTags.some(local => String(local.tag || '').toUpperCase() === remote.tag)
+        )];
+      }
+      checkAndAwardGrandmasterTag(false);
+      renderUnlockedSpecialTags();
+      savePlayerProfile();
+      await publishMyLiveProfile(true);
+    } catch (error) {
+      console.warn('Cross-device badge sync failed:', error);
+    }
+  }
+
+  async function refreshRemotePlayerTags() {
     const client = window.gmSupabase;
     if (!client || !myProfile.username) return;
     const { data, error } = await client.from('grandmaster_player_tags').select('tag').eq('username', myProfile.username.trim().toLowerCase());
@@ -4650,6 +4701,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         if (db[key]) { record.passwordHash = passHash; record.fallbackHash = fbHash; }
         persistActiveSession(record.username, record);
         applyAccountSnapshot(record);
+        await syncBadgesAcrossDevices();
         if (authPasswordInput) authPasswordInput.value = '';
         if (accountBackdrop) accountBackdrop.classList.add('hidden');
         statusBanner.textContent = `☁ Securely signed in as @${record.username}. Loaded saved progress from this device when available.`;
