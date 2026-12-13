@@ -249,6 +249,8 @@
   }
   .avatar.white { background: #eaeaea; color: #111; }
   .avatar.black { background: #333; color: #fff; border: 1px solid #555; }
+  .avatar { border-radius: 50%; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 
   .player-name {
     font-weight: 700;
@@ -1738,6 +1740,18 @@ if ("serviceWorker" in navigator) {
     </div>
 
     <div style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex;align-items:center;gap:13px;background:#1b1a17;border:1px solid #383531;border-radius:12px;padding:12px;">
+        <div id="profile-avatar-preview" style="width:76px;height:76px;flex:0 0 76px;border-radius:50%;overflow:hidden;background:#333;border:2px solid #38bdf8;display:flex;align-items:center;justify-content:center;font-size:36px;">♟</div>
+        <div style="display:flex;flex:1;min-width:0;flex-direction:column;gap:7px;">
+          <strong style="font-size:13px;">Profile picture</strong>
+          <button type="button" id="profile-avatar-library" style="font-size:12px;">🖼 Choose from library</button>
+          <button type="button" id="profile-avatar-camera" style="font-size:12px;">📷 Take a photo</button>
+          <button type="button" id="profile-avatar-remove" style="font-size:11px;color:#fca5a5;border-color:#7f1d1d;">Remove picture</button>
+        </div>
+      </div>
+      <input type="file" id="profile-avatar-library-input" accept="image/*" style="display:none;">
+      <input type="file" id="profile-avatar-camera-input" accept="image/*" capture="environment" style="display:none;">
+      <div id="profile-avatar-status" aria-live="polite" style="font-size:11px;color:var(--text-muted);">Choose a photo or take one with your camera. Sign in to sync it across devices.</div>
       <div>
         <label style="font-size:12px; color:var(--text-muted); font-weight:700; display:block; margin-bottom:4px;">USERNAME (@handle)</label>
         <input type="text" id="profile-username-input" class="text-input" placeholder="Enter your username..." maxlength="18">
@@ -2943,7 +2957,8 @@ if ("serviceWorker" in navigator) {
     tagColor: savedProfile.tagColor || '#38bdf8',
     grantedTags: Array.isArray(savedProfile.grantedTags) ? savedProfile.grantedTags : [],
     ownedPieceStyles: Array.isArray(savedProfile.ownedPieceStyles) ? savedProfile.ownedPieceStyles : ['classic'],
-    pieceStyle: savedProfile.pieceStyle || 'classic'
+    pieceStyle: savedProfile.pieceStyle || 'classic',
+    avatarUrl: savedProfile.avatarUrl || ''
   };
 
   let opponentPieceStyle = 'classic';
@@ -3048,6 +3063,13 @@ if ("serviceWorker" in navigator) {
           <div style="font-size:10px;color:var(--text-muted);">@${escapeHtml(p.username)} &bull; ${p.wins || 0}W/${p.losses || 0}L</div>
         </div>
         <div class="lb-elo">${Number(p.elo) || 800}</div>`;
+      if (p.avatar_url) {
+        const photo = document.createElement('img');
+        photo.src = p.avatar_url; photo.alt = ''; photo.loading = 'lazy';
+        photo.style.cssText = 'width:34px;height:34px;flex:0 0 34px;border-radius:50%;object-fit:cover;border:1px solid #64748b;';
+        photo.onerror = () => photo.remove();
+        row.insertBefore(photo, row.children[1] || null);
+      }
       listEl.appendChild(row);
     });
 
@@ -3080,6 +3102,13 @@ if ("serviceWorker" in navigator) {
     }
     livePlayers = Array.isArray(data) ? data : [];
     if (activeAccountUsername) {
+      const ownAvatarProfile = livePlayers.find(p => String(p.username || '').toLowerCase() === String(activeAccountUsername).toLowerCase());
+      if (ownAvatarProfile && typeof ownAvatarProfile.avatar_url === 'string' && ownAvatarProfile.avatar_url !== (myProfile.avatarUrl || '')) {
+        myProfile.avatarUrl = ownAvatarProfile.avatar_url;
+        writeStorageItem(PROFILE_STORAGE_KEY, myProfile);
+        renderProfileAvatarPreview(myProfile.avatarUrl);
+        updatePlayerBars();
+      }
       const ownOnlineProfile = livePlayers.find(p => String(p.username || '').toLowerCase() === String(activeAccountUsername).toLowerCase());
       if (ownOnlineProfile && Number.isFinite(Number(ownOnlineProfile.elo))) {
         const serverStats = {
@@ -3479,7 +3508,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         tagColor: myProfile.tagColor,
         grantedTags: Array.isArray(myProfile.grantedTags) ? [...myProfile.grantedTags] : [],
         ownedPieceStyles: Array.isArray(myProfile.ownedPieceStyles) ? [...myProfile.ownedPieceStyles] : ['classic'],
-        pieceStyle: myProfile.pieceStyle || 'classic'
+        pieceStyle: myProfile.pieceStyle || 'classic',
+        avatarUrl: myProfile.avatarUrl || ''
       },
       elo: playerElo,
       stats: { ...eloStats },
@@ -4271,6 +4301,23 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     document.getElementById('top-avatar').innerHTML = topColor === 'w' ? '&#9812;' : '&#9818;';
     document.getElementById('bottom-avatar').className = 'avatar ' + (botColor === 'w' ? 'white' : 'black');
     document.getElementById('bottom-avatar').innerHTML = botColor === 'w' ? '&#9812;' : '&#9818;';
+
+    const applyAvatarPhoto = (element, url, fallback) => {
+      if (!element) return;
+      element.replaceChildren();
+      element.style.borderRadius = '50%'; element.style.overflow = 'hidden';
+      if (url) {
+        const photo = document.createElement('img'); photo.src = url; photo.alt = 'Player profile picture';
+        photo.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;';
+        photo.onerror = () => { element.replaceChildren(); element.textContent = fallback; };
+        element.appendChild(photo);
+      } else { element.textContent = fallback; }
+    };
+    const topAvatarUrl = window.gmOnlinePlayerNames ? (window.gmOnlineOpponentAvatarUrl || '') : (topColor === 'w' ? (myProfile.avatarUrl || '') : '');
+    const bottomAvatarUrl = window.gmOnlinePlayerNames ? (myProfile.avatarUrl || '') : (botColor === 'w' ? (myProfile.avatarUrl || '') : '');
+    applyAvatarPhoto(document.getElementById('top-avatar'), topAvatarUrl, topColor === 'w' ? '♔' : '♚');
+    applyAvatarPhoto(document.getElementById('bottom-avatar'), bottomAvatarUrl, botColor === 'w' ? '♔' : '♚');
+
 
     const aiLabel = `Chess Engine (Lv.${getAIDepth()})`;
     const topTagEl = document.getElementById('top-tag');
@@ -5094,8 +5141,107 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   const profileTagInput = document.getElementById('profile-tag-input');
   const profileColorInput = document.getElementById('profile-color-input');
   const saveProfileBtn = document.getElementById('save-profile-btn');
+  const profileAvatarPreview = document.getElementById('profile-avatar-preview');
+  const profileAvatarLibraryBtn = document.getElementById('profile-avatar-library');
+  const profileAvatarCameraBtn = document.getElementById('profile-avatar-camera');
+  const profileAvatarLibraryInput = document.getElementById('profile-avatar-library-input');
+  const profileAvatarCameraInput = document.getElementById('profile-avatar-camera-input');
+  const profileAvatarRemoveBtn = document.getElementById('profile-avatar-remove');
+  const profileAvatarStatus = document.getElementById('profile-avatar-status');
   const unlockedSpecialTagsEl = document.getElementById('unlocked-special-tags');
   const ownerBackdrop = document.getElementById('owner-backdrop');
+
+  function renderProfileAvatarPreview(url = myProfile.avatarUrl || '') {
+    if (!profileAvatarPreview) return;
+    profileAvatarPreview.replaceChildren();
+    if (!url) { profileAvatarPreview.textContent = '♟'; return; }
+    const image = document.createElement('img');
+    image.src = url; image.alt = 'Profile picture';
+    image.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+    image.onerror = () => { profileAvatarPreview.replaceChildren(); profileAvatarPreview.textContent = '♟'; };
+    profileAvatarPreview.appendChild(image);
+  }
+
+  async function prepareAvatarImage(file) {
+    if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('Choose a valid image file.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Choose an image smaller than 10 MB.');
+    const sourceUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Could not read that photo.')); image.src = sourceUrl; });
+      const side = 512;
+      const canvas = document.createElement('canvas'); canvas.width = side; canvas.height = side;
+      const context = canvas.getContext('2d');
+      const crop = Math.min(image.naturalWidth, image.naturalHeight);
+      const sx = (image.naturalWidth - crop) / 2; const sy = (image.naturalHeight - crop) / 2;
+      context.drawImage(image, sx, sy, crop, crop, 0, 0, side, side);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.84));
+      if (!blob) throw new Error('Could not prepare that photo. Please try another image.');
+      if (blob.size > 1024 * 1024) throw new Error('That photo is too large after processing. Choose another image.');
+      return blob;
+    } finally { URL.revokeObjectURL(sourceUrl); }
+  }
+
+  async function uploadProfileAvatar(file) {
+    if (!file) return;
+    if (!activeAccountUsername || !window.gmSupabase) {
+      if (profileAvatarStatus) profileAvatarStatus.textContent = 'Sign in to a chess account before uploading a profile picture.';
+      return;
+    }
+    const client = window.gmSupabase;
+    const originalText = profileAvatarStatus ? profileAvatarStatus.textContent : '';
+    if (profileAvatarStatus) profileAvatarStatus.textContent = 'Preparing your photo...';
+    if (profileAvatarLibraryBtn) profileAvatarLibraryBtn.disabled = true;
+    if (profileAvatarCameraBtn) profileAvatarCameraBtn.disabled = true;
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      if (authError || !authData || !authData.user) throw new Error('Please sign in again before uploading a picture.');
+      const blob = await prepareAvatarImage(file);
+      if (profileAvatarStatus) profileAvatarStatus.textContent = 'Uploading your profile picture...';
+      const path = authData.user.id + '/avatar.jpg';
+      const { data: uploaded, error: uploadError } = await client.storage.from('avatars').upload(path, blob, { contentType:'image/jpeg', cacheControl:'3600', upsert:true });
+      if (uploadError) throw uploadError;
+      const publicResult = client.storage.from('avatars').getPublicUrl(uploaded.path);
+      const publicUrl = publicResult && publicResult.data && publicResult.data.publicUrl ? publicResult.data.publicUrl + '?v=' + Date.now() : '';
+      if (!publicUrl) throw new Error('The photo uploaded, but its public link could not be created.');
+      await publishMyLiveProfile(true);
+      const { error: profileError } = await client.rpc('set_grandmaster_avatar_url', { p_avatar_url: publicUrl });
+      if (profileError) throw profileError;
+      myProfile.avatarUrl = publicUrl;
+      savePlayerProfile();
+      renderProfileAvatarPreview(publicUrl);
+      updatePlayerBars();
+      renderGlobalLeaderboard();
+      if (profileAvatarStatus) profileAvatarStatus.textContent = '✓ Profile picture saved. Other players can now see it.';
+      await publishMyLiveProfile(true);
+    } catch (error) {
+      console.error('Profile picture upload failed:', error);
+      if (profileAvatarStatus) profileAvatarStatus.textContent = 'Could not save photo: ' + (error.message || 'Please try again.');
+    } finally {
+      if (profileAvatarLibraryBtn) profileAvatarLibraryBtn.disabled = false;
+      if (profileAvatarCameraBtn) profileAvatarCameraBtn.disabled = false;
+    }
+  }
+
+  if (profileAvatarLibraryBtn && profileAvatarLibraryInput) profileAvatarLibraryBtn.addEventListener('click', () => profileAvatarLibraryInput.click());
+  if (profileAvatarCameraBtn && profileAvatarCameraInput) profileAvatarCameraBtn.addEventListener('click', () => profileAvatarCameraInput.click());
+  [profileAvatarLibraryInput, profileAvatarCameraInput].forEach(input => {
+    if (input) input.addEventListener('change', event => { const file = event.target.files && event.target.files[0]; if (file) uploadProfileAvatar(file); event.target.value = ''; });
+  });
+  if (profileAvatarRemoveBtn) profileAvatarRemoveBtn.addEventListener('click', async () => {
+    if (!activeAccountUsername || !window.gmSupabase) { if (profileAvatarStatus) profileAvatarStatus.textContent = 'Sign in to manage your profile picture.'; return; }
+    profileAvatarRemoveBtn.disabled = true;
+    try {
+      const { error } = await window.gmSupabase.rpc('set_grandmaster_avatar_url', { p_avatar_url: null });
+      if (error) throw error;
+      const { data: authData } = await window.gmSupabase.auth.getUser();
+      if (authData && authData.user) await window.gmSupabase.storage.from('avatars').remove([authData.user.id + '/avatar.jpg']);
+      myProfile.avatarUrl = ''; savePlayerProfile(); renderProfileAvatarPreview(''); updatePlayerBars(); renderGlobalLeaderboard();
+      if (profileAvatarStatus) profileAvatarStatus.textContent = 'Profile picture removed.';
+    } catch (error) { if (profileAvatarStatus) profileAvatarStatus.textContent = 'Could not remove photo: ' + (error.message || 'Please try again.'); }
+    finally { profileAvatarRemoveBtn.disabled = false; }
+  });
+
 
   async function syncOwnerBoardAfterMod() {
     saveActiveGameState();
@@ -5439,6 +5585,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     openProfileBtn.addEventListener('click', () => {
       profileUsernameInput.value = myProfile.username;
       profileNameInput.value = myProfile.name;
+      renderProfileAvatarPreview(myProfile.avatarUrl || '');
+      if (profileAvatarStatus) profileAvatarStatus.textContent = activeAccountUsername ? 'Choose a photo or take one with your camera. It will sync to your account.' : 'Sign in to upload and sync a profile picture.';
       profileTagInput.value = myProfile.tag;
       profileColorInput.value = myProfile.tagColor;
       checkAndAwardGrandmasterTag(false);
@@ -6724,15 +6872,17 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           }
         }
         const { data } = await onlineClient.from('grandmaster_public_profiles')
-          .select('elo,piece_style')
+          .select('elo,piece_style,avatar_url')
           .ilike('username', String(opponentUsername).trim())
           .maybeSingle();
         const opponentEloEl = onlineSide === 'w' ? topEloEl : bottomEloEl;
         if (data) {
           if (opponentEloEl && Number.isFinite(Number(data.elo))) opponentEloEl.textContent = String(data.elo);
+          window.gmOnlineOpponentAvatarUrl = data.avatar_url || '';
           opponentPieceStyle = String(data.piece_style || 'classic').toLowerCase();
           if (!PIECE_SHOP_ITEMS.some(item => item.id === opponentPieceStyle)) opponentPieceStyle = 'classic';
           renderBoard();
+          updatePlayerBars();
         }
       }
       announceGameFound(room.room_code);
@@ -7042,6 +7192,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       window.gmBoardOnlineSide = null;
       applyGrandmasterRoomMods(null);
       window.gmOnlinePlayerNames = null;
+      window.gmOnlineOpponentAvatarUrl = '';
       flipped = false;
       roomDisplay.textContent = '';
       setOnlineControls(false);
@@ -7214,6 +7365,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+       <li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
        <li><strong>Bot Classic skins:</strong> all bot pieces always use the Classic skin, including when you flip the board. Your own pieces keep your equipped skin.</li>
        <li><strong>Your cosmetics stay yours:</strong> in online matches, your pieces show your equipped skin and your opponent's pieces show theirs.</li>
        <li>Kept existing cosmetic effects and online player skin separation intact.</li>
@@ -7224,7 +7376,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-bottom-dock-overlap-fix-14';
+  const version = '2026-12-13-profile-picture-upload-15';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
