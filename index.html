@@ -3943,31 +3943,43 @@ if ("serviceWorker" in navigator) {
   function updateOwnerButtonVisibility() {
     const ownerBtnEl = document.getElementById('open-owner-btn');
     const ownerTitleEl = ownerBackdrop && ownerBackdrop.querySelector('.owner-modal-header h2');
-    // Keep only the sign-in entry visible before authentication. The actual
-    // owner menu and its tools stay hidden until Supabase verifies the owner.
+    const loginFields = [
+      document.getElementById('gm-owner-email'),
+      document.getElementById('gm-owner-password'),
+      document.getElementById('gm-owner-login'),
+      document.getElementById('gm-owner-auth-status')
+    ];
+    const ownerTools = [
+      document.getElementById('gm-tag-username'),
+      document.getElementById('gm-tag-choice'),
+      document.getElementById('gm-grant-tag'),
+      document.getElementById('gm-remove-tag'),
+      document.getElementById('gm-tag-status'),
+      ownerBackdrop && ownerBackdrop.querySelector('.mod-grid')
+    ];
+
+    // Keep a login entry available, but never expose the Owner Menu until
+    // the Supabase owner account has been authenticated and authorized.
     if (ownerBtnEl) {
       ownerBtnEl.classList.remove('hidden');
       ownerBtnEl.textContent = gmOwnerVerified ? '♛ Owner Menu' : '♙ Owner Login';
     }
-    if (ownerTitleEl) {
-      ownerTitleEl.textContent = gmOwnerVerified ? '♛ Owner Mod Panel' : '♙ Owner Login';
-    }
+    if (ownerTitleEl) ownerTitleEl.textContent = gmOwnerVerified ? '♛ Owner Mod Panel' : '♙ Owner Login';
+
+    loginFields.forEach(el => { if (el) el.classList.remove('hidden'); });
+    ownerTools.forEach(el => { if (el) el.classList.toggle('hidden', !gmOwnerVerified); });
+
+    const tagLabel = ownerBackdrop && ownerBackdrop.querySelector('.tag-giver-box > span');
+    if (tagLabel) tagLabel.classList.toggle('hidden', !gmOwnerVerified);
+    const divider = ownerBackdrop && ownerBackdrop.querySelector('.tag-giver-box div[style*="display:grid"] > div[style*="height:1px"]');
+    if (divider) divider.classList.toggle('hidden', !gmOwnerVerified);
+
     ownerUnlocked = !!gmOwnerVerified;
     if (ownerBackdrop) {
-      const inner = ownerBackdrop.querySelector('.owner-modal > div');
-      const tagBox = inner && inner.querySelector('.tag-giver-box');
-      const tagGrid = tagBox && tagBox.querySelector('div[style*="display:grid"]');
-      if (tagGrid) Array.from(tagGrid.children).forEach((el, index) => {
-        if (index >= 4) el.classList.toggle('hidden', !gmOwnerVerified);
-      });
-      if (inner) Array.from(inner.children).forEach((el, index) => {
-        if (index > 0) el.classList.toggle('hidden', !gmOwnerVerified);
-      });
-      if (!ownerUnlocked) ownerBackdrop.classList.remove('owner-authenticated');
-      else ownerBackdrop.classList.add('owner-authenticated');
+      if (ownerUnlocked) ownerBackdrop.classList.add('owner-authenticated');
+      else ownerBackdrop.classList.remove('owner-authenticated');
     }
   }
-
   async function refreshRemotePlayerTags() {
     const client = window.gmSupabase;
     if (!client || !myProfile.username) return;
