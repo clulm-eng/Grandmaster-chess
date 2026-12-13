@@ -1011,6 +1011,15 @@ if ("serviceWorker" in navigator) {
         </div>
         <input id="gm-player-search" class="text-input" type="search" placeholder="Search players…" style="font-size:12px;padding:7px 9px;">
         <div id="gm-player-directory" class="lb-list" style="max-height:210px;min-height:70px;"></div>
+        <div style="border-top:1px solid var(--panel-border);padding-top:9px;display:flex;flex-direction:column;gap:7px;">
+          <strong style="font-size:12px;">👥 Friends</strong>
+          <div style="display:flex;gap:5px;">
+            <input id="gm-friend-username" class="text-input" type="text" maxlength="18" placeholder="Chess username" style="font-size:12px;padding:7px 9px;min-width:0;flex:1;">
+            <button type="button" id="gm-friend-add" style="font-size:11px;padding:6px 9px;">Add</button>
+          </div>
+          <div id="gm-friend-status" aria-live="polite" style="font-size:10px;color:var(--text-muted);min-height:14px;">Sign in to add and manage friends.</div>
+          <div id="gm-friend-list" class="lb-list" style="max-height:230px;min-height:45px;"></div>
+        </div>
       </div>
     </div>
   </aside>
@@ -2584,6 +2593,7 @@ if ("serviceWorker" in navigator) {
     liveLbStarted = true;
     liveLbClient = window.gmSupabase;
     refreshLiveLeaderboard();
+    refreshGrandmasterFriends();
     publishMyLiveProfile(true).then(() => {
       if (activeAccountUsername) syncBadgesAcrossDevices();
     });
@@ -2595,8 +2605,106 @@ if ("serviceWorker" in navigator) {
     setInterval(() => {
       publishMyLiveProfile(false);
       refreshLiveLeaderboard();
+      refreshGrandmasterFriends();
     }, 15000);
   }
+
+  async function refreshGrandmasterFriends() {
+    const list = document.getElementById('gm-friend-list');
+    const status = document.getElementById('gm-friend-status');
+    if (!list || !liveLbClient) return;
+    const { data: sessionData } = await liveLbClient.auth.getSession();
+    if (!sessionData || !sessionData.session) {
+      list.innerHTML = '<div style="padding:8px;color:var(--text-muted);font-size:11px;">Sign in to see your friends.</div>';
+      return;
+    }
+    const { data, error } = await liveLbClient.rpc('grandmaster_get_friend_list');
+    if (error) {
+      list.innerHTML = '<div style="padding:8px;color:#fca5a5;font-size:11px;">Friend list setup needed. Run friend-list-setup.sql in Supabase.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    const rows = Array.isArray(data) ? data : [];
+    if (!rows.length) list.innerHTML = '<div style="padding:8px;color:var(--text-muted);font-size:11px;">No friends yet. Search a player above and add them by username.</div>';
+    rows.forEach(friend => {
+      const row = document.createElement('div');
+      row.className = 'lb-row';
+      const online = friend.last_seen && (Date.now() - new Date(friend.last_seen).getTime() < 120000);
+      const info = document.createElement('div');
+      info.className = 'lb-user-info';
+      const name = document.createElement('div');
+      name.className = 'lb-name';
+      name.textContent = friend.display_name || friend.username;
+      const sub = document.createElement('div');
+      sub.style.cssText = 'font-size:10px;color:var(--text-muted);';
+      sub.textContent = '@' + friend.username + ' · ' + (Number(friend.elo) || 800) + ' Elo';
+      info.append(name, sub);
+      row.appendChild(info);
+      if (friend.relationship === 'incoming') {
+        const accept = document.createElement('button');
+        accept.type = 'button'; accept.textContent = 'Accept'; accept.style.cssText = 'font-size:10px;padding:5px 7px;';
+        accept.addEventListener('click', () => respondGrandmasterFriend(friend.username, true));
+        const decline = document.createElement('button');
+        decline.type = 'button'; decline.textContent = '✕'; decline.title = 'Decline'; decline.style.cssText = 'font-size:10px;padding:5px 7px;';
+        decline.addEventListener('click', () => respondGrandmasterFriend(friend.username, false));
+        row.append(accept, decline);
+      } else if (friend.relationship === 'outgoing') {
+        const pending = document.createElement('span');
+        pending.textContent = 'Pending'; pending.style.cssText = 'font-size:10px;color:#fbbf24;';
+        row.appendChild(pending);
+      } else {
+        const badge = document.createElement('span');
+        badge.textContent = online ? 'Online' : 'Friend';
+        badge.style.cssText = 'font-size:10px;color:' + (online ? '#4ade80' : 'var(--text-muted)') + ';';
+        row.appendChild(badge);
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.textContent = 'Remove'; remove.style.cssText = 'font-size:10px;padding:5px 7px;';
+        remove.addEventListener('click', () => removeGrandmasterFriend(friend.username));
+        row.appendChild(remove);
+      }
+      list.appendChild(row);
+    });
+    if (status && !status.textContent) status.textContent = 'Friends, incoming requests, and sent requests.';
+  }
+
+  async function addGrandmasterFriend() {
+    const input = document.getElementById('gm-friend-username');
+    const status = document.getElementById('gm-friend-status');
+    const username = String(input && input.value || '').trim().replace(/^@+/, '');
+    if (!username) { status.textContent = 'Enter a chess username.'; return; }
+    if (!liveLbClient) { status.textContent = 'Online service is still connecting.'; return; }
+    status.textContent = 'Sending friend request...';
+    const { data: sessionData } = await liveLbClient.auth.getSession();
+    if (!sessionData || !sessionData.session) { status.textContent = 'Sign in to add friends.'; return; }
+    const { data, error } = await liveLbClient.rpc('grandmaster_send_friend_request', { p_username: username });
+    if (error) { status.textContent = error.message; return; }
+    status.textContent = data === 'already_friends' ? 'You are already friends.' : data === 'request_pending' ? 'Friend request already sent.' : 'Friend request sent to @' + username + '.';
+    if (input) input.value = '';
+    await refreshGrandmasterFriends();
+  }
+
+  async function respondGrandmasterFriend(username, accept) {
+    const status = document.getElementById('gm-friend-status');
+    const { error } = await liveLbClient.rpc('grandmaster_respond_friend_request', { p_username: username, p_accept: accept });
+    if (error) { status.textContent = error.message; return; }
+    status.textContent = accept ? 'You are now friends with @' + username + '.' : 'Request declined.';
+    await refreshGrandmasterFriends();
+  }
+
+  async function removeGrandmasterFriend(username) {
+    const status = document.getElementById('gm-friend-status');
+    const { error } = await liveLbClient.rpc('grandmaster_remove_friend', { p_username: username });
+    if (error) { status.textContent = error.message; return; }
+    status.textContent = '@' + username + ' removed from your friends.';
+    await refreshGrandmasterFriends();
+  }
+
+  const addFriendButton = document.getElementById('gm-friend-add');
+  if (addFriendButton) addFriendButton.addEventListener('click', addGrandmasterFriend);
+  const friendUsernameInput = document.getElementById('gm-friend-username');
+  if (friendUsernameInput) friendUsernameInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') addGrandmasterFriend();
+  });
 
   const playerSearchInput = document.getElementById('gm-player-search');
   if (playerSearchInput) playerSearchInput.addEventListener('input', renderGlobalLeaderboard);
