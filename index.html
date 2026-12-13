@@ -2857,6 +2857,8 @@ if ("serviceWorker" in navigator) {
       mods.godMode = false; mods.freeMove = false; mods.doubleTurn = false; mods.doubleTurnUsed = false;
       mods.royalShield = false; mods.freezeOpponent = false; mods.instantPromotion = false;
     }
+    const uiStates = [['mod-godmode','godmode-state',mods.godMode],['mod-freemove','freemove-state',mods.freeMove],['mod-double-turn','doubleturn-state',mods.doubleTurn],['mod-royal-shield','shield-state',mods.royalShield],['mod-freeze-opponent','freeze-opponent-state',mods.freezeOpponent],['gm-admin-freeze','gm-admin-freeze-state',mods.freezeOpponent],['mod-instant-promotion','instant-promotion-state',mods.instantPromotion]];
+    uiStates.forEach(([buttonId,stateId,on])=>{const button=document.getElementById(buttonId);const state=document.getElementById(stateId);if(button)button.classList.toggle('active',!!on);if(state)state.textContent=on?'ON':'OFF';});
     return changed;
   }
   const mods = {
@@ -6509,6 +6511,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     async function updateFromRoom(row) {
       if (!row) return;
       const roomModsChanged = applyGrandmasterRoomMods(row.gm_mods);
+      if (row.status === 'finished' && (!row.fen || row.fen === engine.getFEN()) && !gameOver) {
+        gameOver = true; clearInterval(clockInterval);
+        statusBanner.textContent = 'This online game has ended.';
+        statusBanner.classList.add('alert');
+        updateCheckmateBoardOverlay('');
+        renderAll();
+      }
       if (roomModsChanged && (!row.fen || row.fen === engine.getFEN())) {
         legalMovesCache = engine.getLegalMoves();
         renderAll();
@@ -6828,7 +6837,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     const originalExecuteMove = executeMove;
     executeMove = function(move) {
-      if (onlineRoomCode && !receivingRemoteMove && engine.turn !== onlineSide) {
+      const movingPiece = engine.board[move.fromR] && engine.board[move.fromR][move.fromC];
+      const ownerFreeMove = ownerUnlocked && mods.freeMove && movingPiece && movingPiece.color === onlineSide;
+      if (onlineRoomCode && !receivingRemoteMove && engine.turn !== onlineSide && !ownerFreeMove) {
         showStatus('Wait for your opponent to move.');
         return;
       }
