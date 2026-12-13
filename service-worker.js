@@ -1,12 +1,12 @@
-const CACHE_NAME = 'grandmaster-chess-v24';
+const CACHE_NAME = 'grandmaster-chess-v25';
 const APP_SHELL = ["./", "./index.html", "./723BBF28-C185-4521-894F-9DEA12577D9C.png"];
 
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+});
+
+self.addEventListener("message", event => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
