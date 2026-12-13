@@ -2014,6 +2014,13 @@ if ("serviceWorker" in navigator) {
       const pseudo = this.generatePseudoMoves(color);
       const legal = [];
       for (const m of pseudo) {
+        // Owner God Mode protects the White king from being captured.
+        // Filter the capture before simulating the move so the king can never
+        // disappear from the board, including captures by every piece type.
+        if (ownerUnlocked && mods.godMode && color === 'b') {
+          const target = this.board[m.toR][m.toC];
+          if (target && target.color === 'w' && target.type === 'K') continue;
+        }
         this.makeMoveInternal(m);
         const stillInCheck = this.isInCheck(color);
         this.undoMoveInternal();
