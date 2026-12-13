@@ -1215,20 +1215,13 @@ if ("serviceWorker" in navigator) {
         <input type="text" id="profile-name-input" class="text-input" placeholder="Enter your display name..." maxlength="18">
       </div>
 
-      <div>
-        <label style="font-size:12px; color:var(--text-muted); font-weight:700; display:block; margin-bottom:4px;">CUSTOM BADGE TEXT (Max 14 chars)</label>
-        <input type="text" id="profile-tag-input" class="text-input" placeholder="e.g. PLAYER, ROOKIE, TACTICIAN" maxlength="14">
-      </div>
-
-      <div style="display:flex; align-items:center; justify-content:space-between; background:#1b1a17; padding:8px 12px; border-radius:8px; border:1px solid #333;">
-        <span style="font-size:13px; font-weight:600;">Badge Color:</span>
-        <input type="color" id="profile-color-input" value="#38bdf8" style="width:44px; height:32px; border:none; background:none; cursor:pointer;">
-      </div>
-
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <span style="font-size:11px; color:var(--text-muted); font-weight:700;">UNLOCKED SPECIAL BADGES:</span>
+        <span style="font-size:12px; color:#ffd700; font-weight:800;">ELO BADGE COLLECTION</span>
+        <span style="font-size:11px; color:var(--text-muted);">Reach each rating once to unlock its badge permanently. Badges are free.</span>
         <div id="unlocked-special-tags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
       </div>
+      <input type="hidden" id="profile-tag-input" value="PLAYER">
+      <input type="hidden" id="profile-color-input" value="#38bdf8">
 
       <div style="background:#1b1a17; border:1px solid #383531; border-radius:8px; padding:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span style="font-size:12px; color:var(--text-muted);">Preview:</span>
@@ -2884,20 +2877,35 @@ if ("serviceWorker" in navigator) {
   // =========================================================================
   // 8. ELO RATING & GRANDMASTER AUTO-BADGE
   // =========================================================================
-  const GM_ELO_THRESHOLD = 2500;
+  const ELO_BADGES = [
+    { tag: 'BRONZE', minElo: 1000, color: '#cd7f32', icon: '🥉' },
+    { tag: 'TACTICIAN', minElo: 1200, color: '#8ce02c', icon: '⚔️' },
+    { tag: 'STRATEGIST', minElo: 1400, color: '#22c55e', icon: '🛡️' },
+    { tag: 'EXPERT', minElo: 1600, color: '#38bdf8', icon: '💎' },
+    { tag: 'MASTER', minElo: 1800, color: '#a78bfa', icon: '🏅' },
+    { tag: 'CANDIDATE MASTER', minElo: 2000, color: '#f97316', icon: '👑' },
+    { tag: 'INTERNATIONAL MASTER', minElo: 2200, color: '#ec4899', icon: '🌟' },
+    { tag: 'GRANDMASTER', minElo: 2500, color: '#f59e0b', icon: '♛' },
+    { tag: 'ELITE', minElo: 2700, color: '#ef4444', icon: '🔥' },
+    { tag: 'LEGEND', minElo: 2900, color: '#e5e7eb', icon: '🐉' }
+  ];
   function checkAndAwardGrandmasterTag(announce = true) {
-    const peakElo = Math.max(playerElo, (eloStats && eloStats.peak) || 0);
-    if (peakElo < GM_ELO_THRESHOLD) return false;
-    const alreadyHad = Array.isArray(myProfile.grantedTags) && myProfile.grantedTags.some(t => t && t.tag === 'GRANDMASTER');
-    if (!alreadyHad) {
-      if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
-      myProfile.grantedTags.push({ tag: 'GRANDMASTER', color: '#f59e0b' });
-      myProfile.tag = 'GRANDMASTER';
-      myProfile.tagColor = '#f59e0b';
-      if (announce && statusBanner) {
-        statusBanner.textContent = `👑 PROMOTED TO GRANDMASTER (${playerElo} Elo)! [GRANDMASTER] badge unlocked!`;
-        sfx.check();
+    const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
+    if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
+    const newlyUnlocked = [];
+    ELO_BADGES.forEach(badge => {
+      if (peakElo >= badge.minElo && !myProfile.grantedTags.some(t => t && t.tag === badge.tag)) {
+        myProfile.grantedTags.push({ tag: badge.tag, color: badge.color, minElo: badge.minElo });
+        newlyUnlocked.push(badge);
       }
+    });
+    if (newlyUnlocked.length) {
+      const highest = newlyUnlocked[newlyUnlocked.length - 1];
+      if (announce && statusBanner) {
+        statusBanner.textContent = `${highest.icon} ${highest.tag} badge unlocked at ${highest.minElo} Elo! No Elo spent.`;
+        if (sfx && sfx.check) sfx.check();
+      }
+      savePlayerProfile();
       return true;
     }
     return false;
@@ -3927,15 +3935,16 @@ if ("serviceWorker" in navigator) {
 
   function renderUnlockedSpecialTags() {
     unlockedSpecialTagsEl.innerHTML = '';
-    const defaults = [
-      { tag: 'PLAYER', color: '#38bdf8' },
-      { tag: 'TACTICIAN', color: '#8ce02c' },
-      { tag: 'CHALLENGER', color: '#f97316' }
-    ];
-    const allBadges = [...defaults];
-    myProfile.grantedTags.forEach(gt => {
-      if (!allBadges.some(b => b.tag === gt.tag)) allBadges.push(gt);
-    });
+    const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
+    const earned = ELO_BADGES.filter(b => peakElo >= b.minElo);
+    const allBadges = [{ tag: 'PLAYER', color: '#38bdf8', icon: '♟', minElo: 0 }, ...earned];
+    const currentAllowed = allBadges.find(b => b.tag === myProfile.tag);
+    if (!currentAllowed) {
+      myProfile.tag = 'PLAYER';
+      myProfile.tagColor = '#38bdf8';
+    } else {
+      myProfile.tagColor = currentAllowed.color;
+    }
     allBadges.forEach(b => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -3943,7 +3952,7 @@ if ("serviceWorker" in navigator) {
       btn.style.borderColor = b.color;
       btn.style.color = b.color;
       btn.style.background = hexToRgba(b.color, 0.14);
-      btn.textContent = b.tag;
+      btn.textContent = `${b.icon} ${b.tag}`;
       btn.addEventListener('click', () => {
         profileTagInput.value = b.tag;
         profileColorInput.value = b.color;
@@ -3951,6 +3960,11 @@ if ("serviceWorker" in navigator) {
       });
       unlockedSpecialTagsEl.appendChild(btn);
     });
+    const next = ELO_BADGES.find(b => peakElo < b.minElo);
+    const progress = document.createElement('div');
+    progress.style.cssText = 'width:100%;font-size:11px;color:var(--text-muted);padding-top:4px;';
+    progress.textContent = next ? `Your peak: ${peakElo} Elo • Next: ${next.tag} at ${next.minElo} Elo` : `Your peak: ${peakElo} Elo • All Elo badges unlocked!`;
+    unlockedSpecialTagsEl.appendChild(progress);
   }
 
   if (openProfileBtn) {
@@ -3959,7 +3973,10 @@ if ("serviceWorker" in navigator) {
       profileNameInput.value = myProfile.name;
       profileTagInput.value = myProfile.tag;
       profileColorInput.value = myProfile.tagColor;
+      checkAndAwardGrandmasterTag(false);
       renderUnlockedSpecialTags();
+      profileTagInput.value = myProfile.tag;
+      profileColorInput.value = myProfile.tagColor;
       updateProfilePreview();
       profileBackdrop.classList.remove('hidden');
     });
@@ -3974,11 +3991,14 @@ if ("serviceWorker" in navigator) {
     saveProfileBtn.addEventListener('click', () => {
       const cleanUsername = (profileUsernameInput.value || 'player').trim().replace(/^@+/, '').slice(0, 18) || 'player';
       const cleanName = (profileNameInput.value || 'You').trim().slice(0, 18) || 'You';
-      let cleanTag = (profileTagInput.value || 'PLAYER').trim().toUpperCase().slice(0, 14) || 'PLAYER';
+      const selectedTag = (profileTagInput.value || 'PLAYER').trim().toUpperCase();
+      const selectedBadge = selectedTag === 'PLAYER'
+        ? { tag: 'PLAYER', color: '#38bdf8' }
+        : ELO_BADGES.find(b => b.tag === selectedTag && Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo);
       myProfile.username = cleanUsername;
       myProfile.name = cleanName;
-      myProfile.tag = cleanTag;
-      myProfile.tagColor = profileColorInput.value || '#38bdf8';
+      myProfile.tag = selectedBadge ? selectedBadge.tag : 'PLAYER';
+      myProfile.tagColor = selectedBadge ? selectedBadge.color : '#38bdf8';
 
       updateOwnerButtonVisibility();
       savePlayerProfile();
