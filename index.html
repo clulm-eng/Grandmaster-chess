@@ -3685,10 +3685,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const tap = pointerTap;
     pointerTap = null;
     if (!dragState) {
-      if (tap && (tap.pointerId == null || e.pointerId === tap.pointerId)) {
-        setSuppressClickBrief();
-        handleSquareClick(tap.r, tap.c);
-      }
+      // Let the square's native click handler process taps. This is more
+      // reliable on iOS Safari than manually converting pointerup into a tap.
       return;
     }
     const wasActive = dragState.active;
@@ -3697,8 +3695,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     cleanupDrag();
 
     if (!wasActive) {
-      setSuppressClickBrief();
-      handleSquareClick(fromR, fromC);
+      // A stationary touch is handled by the square click listener below.
       return;
     }
     setSuppressClickBrief();
