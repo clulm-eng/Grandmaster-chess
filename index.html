@@ -3942,9 +3942,8 @@ if ("serviceWorker" in navigator) {
 
   function updateOwnerButtonVisibility() {
     const ownerBtnEl = document.getElementById('open-owner-btn');
-    // The menu entry stays available so the owner can sign in; privileged
-    // features remain locked until Supabase verifies the owner's account.
-    if (ownerBtnEl) ownerBtnEl.classList.remove('hidden');
+    // Only show the Owner menu after Supabase has verified the owner account.
+    if (ownerBtnEl) ownerBtnEl.classList.toggle('hidden', !gmOwnerVerified);
     ownerUnlocked = !!gmOwnerVerified;
     if (!ownerUnlocked && ownerBackdrop) ownerBackdrop.classList.add('hidden');
   }
@@ -4345,8 +4344,29 @@ if ("serviceWorker" in navigator) {
   // Owner Panel Wiring
   const openOwnerBtn = document.getElementById('open-owner-btn');
   const closeOwnerBtn = document.getElementById('close-owner-btn');
-  if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => { ownerBackdrop.classList.remove('hidden'); });
+  if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => {
+    if (gmOwnerVerified) ownerBackdrop.classList.remove('hidden');
+  });
   if (closeOwnerBtn) closeOwnerBtn.addEventListener('click', () => ownerBackdrop.classList.add('hidden'));
+
+  // Keep the owner sign-in route out of the normal player interface.
+  // Tap the CHESS ARENA title five times to reveal the owner sign-in panel.
+  const ownerAccessTrigger = document.querySelector('.header-title h1');
+  let ownerAccessTapCount = 0;
+  let ownerAccessTapTimer = null;
+  if (ownerAccessTrigger) {
+    ownerAccessTrigger.style.cursor = 'default';
+    ownerAccessTrigger.addEventListener('click', () => {
+      ownerAccessTapCount += 1;
+      clearTimeout(ownerAccessTapTimer);
+      if (ownerAccessTapCount >= 5) {
+        ownerAccessTapCount = 0;
+        if (!gmOwnerVerified) ownerBackdrop.classList.remove('hidden');
+      } else {
+        ownerAccessTapTimer = setTimeout(() => { ownerAccessTapCount = 0; }, 1800);
+      }
+    });
+  }
 
   const ownerAuthStatus = document.getElementById('gm-owner-auth-status');
   const tagStatus = document.getElementById('gm-tag-status');
