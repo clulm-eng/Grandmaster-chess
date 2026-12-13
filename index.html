@@ -1285,12 +1285,12 @@ if ("serviceWorker" in navigator) {
       <div id="owner-tools-panel" class="hidden">
       <div class="tag-giver-box" style="border-color:#38bdf8;">
         <span style="font-size:12px;font-weight:800;color:#7dd3fc;">&#128100; ADMIN ACCOUNT ACCESS</span>
-        <input id="gm-admin-email" type="email" placeholder="Admin's email address" autocomplete="email" style="width:100%;padding:10px;">
+        <input id="gm-admin-email" type="email" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;">
         <div style="display:flex;gap:8px;">
           <button type="button" id="gm-grant-admin" style="flex:1;border-color:#38bdf8;color:#7dd3fc;">Grant Admin</button>
           <button type="button" id="gm-revoke-admin" style="flex:1;border-color:#ff5252;color:#ff8a80;">Remove Admin</button>
         </div>
-        <div id="gm-admin-manage-status" style="font-size:12px;color:var(--text-muted);">The person must create an account with their own email first. Only the Owner can grant access.</div>
+        <div id="gm-admin-manage-status" style="font-size:12px;color:var(--text-muted);">The player must sign in once with a secure chess username account. Changing their username automatically removes Admin. Only the Owner can grant access.</div>
       </div>
       <div class="tag-giver-box">
         <span style="font-size:12px; font-weight:800; color:#ffd700;">&#127991; OWNER BADGES &amp; TAGS</span>
@@ -4203,7 +4203,12 @@ if ("serviceWorker" in navigator) {
       }
       saveProfileBtn.disabled = true;
       try {
-        await claimGlobalUsername(cleanUsername);
+        if (activeAccountUsername && window.gmSupabase) {
+          const { error } = await window.gmSupabase.rpc('register_grandmaster_player', { p_username: cleanUsername });
+          if (error) throw error;
+        } else {
+          await claimGlobalUsername(cleanUsername);
+        }
       } catch (claimError) {
         statusBanner.textContent = claimError.message;
         saveProfileBtn.disabled = false;
@@ -4384,82 +4389,99 @@ if ("serviceWorker" in navigator) {
     return true;
   }
 
+  function makeSecureLoginAlias() {
+    const token = (window.crypto && window.crypto.randomUUID)
+      ? window.crypto.randomUUID()
+      : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+    return 'player-' + token.replace(/[^a-zA-Z0-9]/g, '') + '@login.grandmasterchess.com';
+  }
+
+  async function createOrLinkSecurePlayer(username, password) {
+    const client = window.gmSupabase;
+    if (!client) throw new Error('Secure account service is still loading. Please try again.');
+    const alias = makeSecureLoginAlias();
+    const signup = await client.auth.signUp({ email: alias, password });
+    if (signup.error) throw signup.error;
+    if (!signup.data || !signup.data.user) throw new Error('Secure account creation did not finish. Please try again.');
+    if (!signup.data.session) {
+      const signedIn = await client.auth.signInWithPassword({ email: alias, password });
+      if (signedIn.error) throw new Error('Account was created but sign-in did not complete. Check that Email confirmation is disabled, then try again.');
+    }
+    const { data, error } = await client.rpc('register_grandmaster_player', { p_username: username });
+    if (error) throw error;
+    if (data !== true) throw new Error('Could not link your chess username to the secure account.');
+    return true;
+  }
+
+  async function signInSecurePlayer(username, password) {
+    const client = window.gmSupabase;
+    if (!client) throw new Error('Secure account service is still loading. Please try again.');
+    const { data: alias, error: lookupError } = await client.rpc('lookup_grandmaster_login', { p_username: username });
+    if (lookupError) throw lookupError;
+    if (alias) {
+      const result = await client.auth.signInWithPassword({ email: alias, password });
+      if (result.error) throw result.error;
+      const { error: linkError } = await client.rpc('register_grandmaster_player', { p_username: username });
+      if (linkError) throw linkError;
+      return;
+    }
+    const legacyDb = await loadAccountsDBWithIDB();
+    const legacyRecord = legacyDb[normalizeAccountKey(username)];
+    if (!legacyRecord || !(await verifyAccountPassword(legacyRecord, password))) {
+      throw new Error('Account not found or password incorrect. If this is an older account, sign in on the device where it was saved to migrate it.');
+    }
+    await createOrLinkSecurePlayer(username, password);
+  }
+
   async function handleAccountAuthSubmit() {
     const rawUser = (authUsernameInput ? authUsernameInput.value : '').trim().replace(/^@+/, '');
     const rawPass = (authPasswordInput ? authPasswordInput.value : '');
     const key = normalizeAccountKey(rawUser);
-
     if (!key || key.length < 3 || rawUser.length > 18 || !/^[A-Za-z0-9_]+$/.test(rawUser)) {
       if (authFeedback) authFeedback.textContent = 'Username must be 3–18 characters and use only letters, numbers, or underscores.';
       return;
     }
-    if (!rawPass || rawPass.length < 4) {
-      if (authFeedback) authFeedback.textContent = 'Please enter a password (at least 4 characters).';
+    if (!rawPass || rawPass.length < 8) {
+      if (authFeedback) authFeedback.textContent = 'Use a password with at least 8 characters.';
       return;
     }
-
     const db = await loadAccountsDBWithIDB();
     const passHash = await computeSha256Hash(rawPass);
     const fbHash = computeFallbackHash(rawPass);
-
-    if (authMode === 'register') {
-      if (db[key]) {
-        if (authFeedback) authFeedback.textContent = 'Username already exists! Switch to Sign In or pick another username.';
-        return;
+    try {
+      if (authMode === 'register') {
+        if (db[key]) {
+          if (authFeedback) authFeedback.textContent = 'This username already has a saved account on this device. Choose Sign In to secure it.';
+          return;
+        }
+        await createOrLinkSecurePlayer(rawUser, rawPass);
+        const displayName = (authDisplaynameInput ? authDisplaynameInput.value : '').trim().slice(0, 18) || rawUser;
+        myProfile.username = rawUser;
+        myProfile.name = displayName;
+        updateOwnerButtonVisibility();
+        db[key] = { username: rawUser, passwordHash: passHash, fallbackHash: fbHash, createdAt: Date.now(), data: buildCurrentSnapshot() };
+        saveAccountsDB(db);
+        persistActiveSession(rawUser, db[key]);
+        savePlayerProfile();
+        updatePlayerBars();
+        renderGlobalLeaderboard();
+        if (authPasswordInput) authPasswordInput.value = '';
+        if (accountBackdrop) accountBackdrop.classList.add('hidden');
+        statusBanner.textContent = `☁ Secure account @${rawUser} created. Keep your password safe.`;
+        sfx.check();
+      } else {
+        await signInSecurePlayer(rawUser, rawPass);
+        const record = db[key] || { username: rawUser, passwordHash: passHash, fallbackHash: fbHash, createdAt: Date.now(), data: buildCurrentSnapshot() };
+        if (db[key]) { record.passwordHash = passHash; record.fallbackHash = fbHash; }
+        persistActiveSession(record.username, record);
+        applyAccountSnapshot(record);
+        if (authPasswordInput) authPasswordInput.value = '';
+        if (accountBackdrop) accountBackdrop.classList.add('hidden');
+        statusBanner.textContent = `☁ Securely signed in as @${record.username}. Loaded saved progress from this device when available.`;
+        sfx.check();
       }
-      try {
-        await claimGlobalUsername(rawUser, 'account:' + key);
-      } catch (claimError) {
-        if (authFeedback) authFeedback.textContent = claimError.message;
-        return;
-      }
-      const displayName = (authDisplaynameInput ? authDisplaynameInput.value : '').trim().slice(0, 18) || rawUser;
-      myProfile.username = rawUser;
-      myProfile.name = displayName;
-      updateOwnerButtonVisibility();
-
-      db[key] = {
-        username: rawUser,
-        passwordHash: passHash,
-        fallbackHash: fbHash,
-        createdAt: Date.now(),
-        data: buildCurrentSnapshot()
-      };
-      saveAccountsDB(db);
-      persistActiveSession(rawUser, db[key]);
-
-      savePlayerProfile();
-      updatePlayerBars();
-      renderGlobalLeaderboard();
-      if (authPasswordInput) authPasswordInput.value = '';
-      if (accountBackdrop) accountBackdrop.classList.add('hidden');
-      statusBanner.textContent = `☁ Account @${rawUser} created! All Elo, badges & games now auto-save.`;
-      sfx.check();
-    } else {
-      const record = db[key];
-      if (!record) {
-        if (authFeedback) authFeedback.textContent = 'Account not found. Tap "Create Account" to register this username!';
-        return;
-      }
-      const passwordOk = await verifyAccountPassword(record, rawPass);
-      if (!passwordOk) {
-        if (authFeedback) authFeedback.textContent = 'Incorrect password. Please try again.';
-        return;
-      }
-      try {
-        const savedUsername = record.data && record.data.profile && record.data.profile.username
-          ? record.data.profile.username : record.username;
-        await claimGlobalUsername(savedUsername, 'account:' + key);
-      } catch (claimError) {
-        if (authFeedback) authFeedback.textContent = claimError.message;
-        return;
-      }
-      persistActiveSession(record.username, record);
-      applyAccountSnapshot(record);
-      if (authPasswordInput) authPasswordInput.value = '';
-      if (accountBackdrop) accountBackdrop.classList.add('hidden');
-      statusBanner.textContent = `☁ Signed in as @${record.username}! Loaded ${playerElo} Elo & saved progress.`;
-      sfx.check();
+    } catch (authError) {
+      if (authFeedback) authFeedback.textContent = authError.message || 'Account sign-in failed.';
     }
   }
 
@@ -4632,7 +4654,14 @@ if ("serviceWorker" in navigator) {
     if (!client) { adminAuthStatus.textContent = 'Secure connection is loading.'; return; }
     if (!password) { adminAuthStatus.textContent = 'Enter the Admin password.'; return; }
     try {
-      const result = await client.auth.signInWithPassword({ email, password });
+      let loginEmail = email;
+      if (!email.includes('@')) {
+        const { data: alias, error: lookupError } = await client.rpc('lookup_grandmaster_login', { p_username: email });
+        if (lookupError) throw lookupError;
+        if (!alias) throw new Error('No secure account found for that username. Sign in once using the legacy email login first, or create a secure username account.');
+        loginEmail = alias;
+      }
+      const result = await client.auth.signInWithPassword({ email: loginEmail, password });
       if (result.error) throw result.error;
       await verifyGrandmasterAdmin();
       document.getElementById('gm-admin-login-password').value = '';
@@ -4660,25 +4689,25 @@ if ("serviceWorker" in navigator) {
     } catch (_) { gmAdminVerified = false; updateAdminButtonVisibility(); }
   }, 250);
   document.getElementById('gm-grant-admin').addEventListener('click', async () => {
-    const email = document.getElementById('gm-admin-email').value.trim();
+    const username = document.getElementById('gm-admin-email').value.trim().replace(/^@+/, '');
     const status = document.getElementById('gm-admin-manage-status');
-    if (!email) { status.textContent = 'Enter the admin email.'; return; }
+    if (!username) { status.textContent = 'Enter the player chess username.'; return; }
     try {
       const client = await verifyGrandmasterOwner();
-      const { error } = await client.rpc('grant_grandmaster_admin', { p_email: email });
+      const { error } = await client.rpc('grant_grandmaster_admin_username', { p_username: username });
       if (error) throw error;
-      status.textContent = 'Admin access granted to ' + email + '.';
+      status.textContent = 'Admin access granted to @' + username + '.';
     } catch (e) { status.textContent = e.message || 'Could not grant Admin access.'; }
   });
   document.getElementById('gm-revoke-admin').addEventListener('click', async () => {
-    const email = document.getElementById('gm-admin-email').value.trim();
+    const username = document.getElementById('gm-admin-email').value.trim().replace(/^@+/, '');
     const status = document.getElementById('gm-admin-manage-status');
-    if (!email) { status.textContent = 'Enter the admin email.'; return; }
+    if (!username) { status.textContent = 'Enter the player chess username.'; return; }
     try {
       const client = await verifyGrandmasterOwner();
-      const { error } = await client.rpc('revoke_grandmaster_admin', { p_email: email });
+      const { error } = await client.rpc('revoke_grandmaster_admin_username', { p_username: username });
       if (error) throw error;
-      status.textContent = 'Admin access removed from ' + email + '.';
+      status.textContent = 'Admin access removed from @' + username + '.';
     } catch (e) { status.textContent = e.message || 'Could not remove Admin access.'; }
   });
   document.getElementById('gm-admin-best-move').addEventListener('click', async () => {
