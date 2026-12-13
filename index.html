@@ -4932,14 +4932,19 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const owned = myProfile.ownedPieceStyles.includes(item.id);
       const active = (myProfile.pieceStyle || 'classic') === item.id;
       const eligible = item.id === 'galaxy' ? hasGalaxyAccess : item.ownerOnly ? hasOwnerGoldAccess : peakElo >= item.price;
+      const accents = {classic:'#cbd5e1',royal:'#fbbf24',neon:'#22d3ee',shadow:'#a78bfa',ice:'#7dd3fc',ruby:'#fb7185',emerald:'#34d399',amethyst:'#c084fc',galaxy:'#e879f9',diamond:'#bae6fd'};
+      const accent = accents[item.id] || '#cbd5e1';
       const card = document.createElement('div');
-      card.style.cssText = 'background:#202938;border:1px solid '+(active?'#facc15':'#475569')+';border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0;';
+      card.className = 'gm-cosmetic-card';
+      card.style.cssText = 'background:linear-gradient(145deg,rgba(36,48,67,.98),rgba(15,21,33,.98));border:1px solid '+(active?'#facc15':accent+'88')+';border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:7px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 5px 14px rgba(0,0,0,.2);position:relative;overflow:hidden;';
       const preview = document.createElement('div');
+      preview.className = 'gm-cosmetic-preview';
       preview.textContent = item.icon + '  ♚ ♕ ♜';
-      preview.style.cssText = 'font-size:23px;text-align:center;color:#f8fafc;text-shadow:0 0 8px '+(item.id==='royal'?'#facc15':item.id==='neon'?'#22d3ee':item.id==='shadow'?'#a78bfa':item.id==='ice'?'#7dd3fc':item.id==='galaxy'?'#a78bfa':item.id==='diamond'?'#bae6fd':'transparent')+';';
-      const name = document.createElement('strong'); name.textContent = item.name; name.style.fontSize='12px';
-      const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;color:#cbd5e1;min-height:25px;';
-      const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:6px;';
+      preview.style.cssText = 'font-size:25px;text-align:center;letter-spacing:2px;color:#f8fafc;text-shadow:0 0 4px #fff,0 0 10px '+accent+',0 0 19px '+accent+';padding:13px 3px;border-radius:9px;border:1px solid '+accent+'66;background:radial-gradient(ellipse at 50% 15%,'+accent+'44,transparent 65%),linear-gradient(135deg,rgba(255,255,255,.07),rgba(0,0,0,.2));';
+      const finish = document.createElement('span'); finish.textContent = item.ownerOnly ? 'EXCLUSIVE FINISH' : item.id==='classic' ? 'TOURNAMENT FINISH' : 'SIGNATURE FINISH'; finish.style.cssText='font-size:8px;font-weight:900;letter-spacing:1.25px;text-align:center;color:'+accent+';opacity:.95;';
+      const name = document.createElement('strong'); name.textContent = item.name; name.style.cssText='font-size:13px;letter-spacing:.2px;color:#f8fafc;text-align:center;';
+      const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;line-height:1.4;color:#cbd5e1;min-height:29px;text-align:center;';
+      const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:7px 6px;border-radius:8px;border:1px solid '+accent+'77;';
       btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : item.ownerOnly ? 'Only Owner can grant' : eligible ? 'Unlock · ' + item.price + ' Elo' : 'Requires ' + item.price + ' Elo';
       btn.disabled = active || (!owned && (!eligible || item.ownerOnly));
       btn.addEventListener('click', () => {
@@ -4955,7 +4960,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         renderPieceShop();
         if(status)status.textContent=item.name+' unlocked and equipped! No Elo was spent.';
       });
-      card.append(preview,name,desc,btn); list.appendChild(card);
+      if (active) { const equipped = document.createElement('span'); equipped.textContent='✦ CURRENTLY EQUIPPED'; equipped.style.cssText='font-size:8px;font-weight:900;letter-spacing:.8px;text-align:center;color:#facc15;'; card.append(preview,finish,name,desc,equipped,btn); }
+      else card.append(preview,finish,name,desc,btn);
+      list.appendChild(card);
     });
     });
   }
