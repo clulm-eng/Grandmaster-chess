@@ -143,6 +143,12 @@
     flex-direction: column;
     gap: 6px;
   }
+  /* Keep enough room for the three leading players at all screen sizes. */
+  #global-lb-list {
+    flex: 0 0 190px;
+    min-height: 190px;
+    max-height: 250px;
+  }
   .lb-row {
     display: flex;
     align-items: center;
