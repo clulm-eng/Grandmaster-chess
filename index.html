@@ -4223,6 +4223,20 @@ if ("serviceWorker" in navigator) {
         : (ELO_BADGES.find(b => b.tag === selectedTag && Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo)
           || (myProfile.grantedTags || []).find(t => (t.tag || '').toUpperCase() === selectedTag));
       myProfile.username = cleanUsername;
+      if (activeAccountUsername) {
+        const accountDb = loadAccountsDB();
+        const oldAccountKey = normalizeAccountKey(activeAccountUsername);
+        const newAccountKey = normalizeAccountKey(cleanUsername);
+        const activeRecord = accountDb[oldAccountKey];
+        if (activeRecord) {
+          delete accountDb[oldAccountKey];
+          activeRecord.username = cleanUsername;
+          activeRecord.data = buildCurrentSnapshot();
+          accountDb[newAccountKey] = activeRecord;
+          saveAccountsDB(accountDb);
+          persistActiveSession(cleanUsername, activeRecord);
+        }
+      }
       myProfile.name = cleanName;
       myProfile.tag = selectedBadge ? selectedBadge.tag : 'PLAYER';
       myProfile.tagColor = selectedBadge ? selectedBadge.color : '#38bdf8';
