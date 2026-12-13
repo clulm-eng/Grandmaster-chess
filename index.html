@@ -4691,19 +4691,20 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     const wrapperRect = wrapper.getBoundingClientRect();
     if (!squareRect.width || !squareRect.height) return;
     const quality = lastClassification.cls;
-    const size = Math.min(27, Math.max(19, squareRect.width * 0.48));
+    // Show the full move grade live on the destination square, not only in Game Review.
     const badge = document.createElement('div');
     badge.id = 'gm-move-quality-overlay';
-    badge.textContent = quality.symbol;
+    badge.textContent = quality.symbol + ' ' + quality.label;
     badge.title = quality.label + ': ' + (lastClassification.comment || '');
     badge.setAttribute('aria-label', badge.title);
     badge.style.cssText =
       'position:absolute;z-index:80;pointer-events:none;display:flex;align-items:center;justify-content:center;' +
-      'box-sizing:border-box;width:' + size + 'px;height:' + size + 'px;' +
+      'box-sizing:border-box;min-width:0;max-width:112px;padding:4px 7px;' +
       'top:' + (squareRect.top - wrapperRect.top + 2) + 'px;' +
-      'left:' + (squareRect.right - wrapperRect.left - size - 2) + 'px;' +
-      'border:2px solid #fff;border-radius:50%;background:' + quality.color + ';color:#fff;' +
-      'font:900 12px/1 Arial,sans-serif;text-shadow:0 1px 2px #000;box-shadow:0 2px 8px rgba(0,0,0,.9);';
+      'left:' + (squareRect.right - wrapperRect.left - 5) + 'px;transform:translateX(-100%);' +
+      'border:2px solid #fff;border-radius:999px;background:' + quality.color + ';color:#fff;' +
+      'font:900 clamp(8px, 1.8vw, 11px)/1.15 Arial,sans-serif;white-space:nowrap;' +
+      'text-shadow:0 1px 2px #000;box-shadow:0 2px 8px rgba(0,0,0,.9);';
     wrapper.appendChild(badge);
   }
 
@@ -7011,14 +7012,14 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Fixed Admin Freeze so it actually blocks the opponent's turn, and fixed moderation bans to remove players from active games as well as block future online play.</li>
       <li>Fixed private-room joining to use the signed-in player's account ID.</li>
       <li>Owner tag grants now support the full badge list, while keeping Founder reserved for the Owner. Added an Owner sign-out button.</li>
-      <li>Move-quality markers are now rendered in a separate board overlay above the moved piece to prevent square clipping.</li>
+      <li>Move-quality grades now appear live on the destination square after every move, with the full label visible during play (no Game Review needed).</li>
     </ul>
     <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-move-quality-labels-6';
+  const version = '2026-12-13-live-move-quality-labels-7';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
