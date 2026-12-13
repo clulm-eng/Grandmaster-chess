@@ -5774,6 +5774,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         .select('piece_style').eq('user_id', userData.user.id).maybeSingle();
       const cloudStyle = String(cloudSkin && cloudSkin.piece_style || '').toLowerCase();
       if (PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) {
+        cloudEquippedPieceStyle = cloudStyle;
         myProfile.pieceStyle = cloudStyle;
         if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
         if (!myProfile.ownedPieceStyles.includes(cloudStyle)) myProfile.ownedPieceStyles.push(cloudStyle);
@@ -5837,10 +5838,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   // Restore the equipped cosmetic on every page load, including bot games.
   // The prior restore lived only inside owner-menu verification, so a player
   // could enter a game before the cloud skin was copied into myProfile.
+  let skinRestoreAttempts = 0;
+  let skinRestoreBusy = false;
   const restorePieceStyleTimer = setInterval(async () => {
     const client = window.gmSupabase;
-    if (!client) return;
-    clearInterval(restorePieceStyleTimer);
+    if (!client || skinRestoreBusy) return;
+    skinRestoreBusy = true;
+    skinRestoreAttempts++;
     try {
       const profileUsername = String(activeAccountUsername || myProfile.username || '').trim();
       let data = null;
@@ -5870,7 +5874,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       if (error) throw error;
       const cloudStyle = String(data && data.piece_style || '').toLowerCase();
-      if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) return;
+      if (!PIECE_SHOP_ITEMS.some(item => item.id === cloudStyle)) {
+        // Identity/session hydration can finish after the first page-load tick.
+        // Keep retrying briefly instead of permanently abandoning skin restore.
+        if (skinRestoreAttempts >= 40) clearInterval(restorePieceStyleTimer);
+        return;
+      }
+      clearInterval(restorePieceStyleTimer);
       cloudEquippedPieceStyle = cloudStyle;
       if (myProfile.pieceStyle !== cloudStyle) {
         myProfile.pieceStyle = cloudStyle;
@@ -5886,8 +5896,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       console.info('Grandmaster equipped piece skin restored:', cloudStyle, '(' + matchedBy + ')');
     } catch (skinRestoreError) {
       console.warn('Automatic cloud piece skin restore failed:', skinRestoreError);
+      if (skinRestoreAttempts >= 40) clearInterval(restorePieceStyleTimer);
+    } finally {
+      skinRestoreBusy = false;
     }
-  }, 350);
+  }, 500);
 
   const ownerLogoutBtn = document.getElementById('gm-owner-logout');
   if (ownerLogoutBtn) ownerLogoutBtn.addEventListener('click', async () => {
