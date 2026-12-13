@@ -4579,9 +4579,41 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       // Apply the effect to the actual SVG too. This avoids browsers/mobile
       // compositing the transparent wrapper without visibly filtering its SVG.
       const pieceSvg = pieceDiv.querySelector('svg');
-      if (pieceSvg && effectFilter) {
-        pieceSvg.style.setProperty('filter', effectFilter, 'important');
+      if (pieceSvg) {
         pieceSvg.style.setProperty('overflow', 'visible', 'important');
+        // Do not rely on CSS filter support alone (some mobile WebKit builds
+        // render the shop preview but flatten filters on the live board).
+        // Recolor the actual SVG geometry as well, so every skin is visible.
+        const palettes = {
+          royal:['#ffe08a','#9a5a08','#fff1b8'],
+          neon:['#8ffaff','#075985','#22d3ee'],
+          shadow:['#d8b4fe','#31204f','#a78bfa'],
+          ice:['#e0f7ff','#527b99','#7dd3fc'],
+          ruby:['#ffb4c1','#7f1230','#fb7185'],
+          emerald:['#a7f3d0','#065f46','#34d399'],
+          amethyst:['#e9d5ff','#581c87','#c084fc'],
+          galaxy:['#f5d0fe','#4c1d95','#ec4899'],
+          diamond:['#f8fdff','#64748b','#bae6fd'],
+          ember:['#fed7aa','#7c2d12','#fb923c'],
+          ocean:['#bae6fd','#075985','#38bdf8'],
+          toxic:['#d9f99d','#365314','#a3e635'],
+          crystal:['#f5d0fe','#5b21b6','#67e8f9']
+        };
+        const palette = palettes[style];
+        if (palette) {
+          const [lightFill,darkFill,edge] = palette;
+          const fill = piece.color === 'w' ? lightFill : darkFill;
+          const nodes = pieceSvg.querySelectorAll('path,circle,ellipse,rect,polygon,polyline,line');
+          nodes.forEach(node => {
+            const originalFill = (node.getAttribute('fill') || '').toLowerCase();
+            if (originalFill !== 'none') node.style.setProperty('fill', fill, 'important');
+            const originalStroke = (node.getAttribute('stroke') || '').toLowerCase();
+            if (originalStroke !== 'none') node.style.setProperty('stroke', edge, 'important');
+          });
+          pieceSvg.style.setProperty('filter', 'drop-shadow(0 0 3px '+edge+') drop-shadow(0 0 8px '+edge+')', 'important');
+        } else if (effectFilter) {
+          pieceSvg.style.setProperty('filter', effectFilter, 'important');
+        }
       }
       if (style === 'galaxy') {
         pieceDiv.style.position='relative';
