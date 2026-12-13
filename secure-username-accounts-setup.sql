@@ -51,6 +51,8 @@ begin
     where user_id = auth.uid() and username_key <> v_key
   ) then
     delete from public.grandmaster_admins where user_id = auth.uid();
+    delete from public.grandmaster_usernames
+      where player_uid = 'auth:' || auth.uid()::text;
   end if;
 
   delete from public.grandmaster_player_accounts
@@ -79,6 +81,9 @@ begin
        or public.grandmaster_usernames.player_uid like 'account:%'
        or public.grandmaster_usernames.player_uid = 'auth:' || auth.uid()::text;
 
+  if not found then
+    raise exception 'That username is already reserved. Please choose another one.';
+  end if;
   return true;
 end;
 $$;
