@@ -1010,6 +1010,7 @@ if ("serviceWorker" in navigator) {
         <button type="button" class="account-btn" id="open-account-btn">&#128274; Sign In</button>
         <button type="button" class="profile-btn" id="open-profile-btn">&#128100; Profile</button>
         <button type="button" class="owner-btn hidden" id="open-owner-btn">&#128081; Owner</button>
+        <button type="button" class="owner-btn hidden" id="open-admin-btn" style="border-color:#38bdf8;color:#7dd3fc;">&#128100; Admin</button>
         <span class="badge" id="mode-badge">VS ENGINE</span>
       </div>
     </div>
@@ -1232,6 +1233,31 @@ if ("serviceWorker" in navigator) {
   </div>
 </div>
 
+<!-- Separate Admin sign-in and restricted tools. Admin rights are checked against Supabase Auth user IDs. -->
+<div class="modal-backdrop hidden" id="admin-backdrop">
+  <div class="owner-modal" style="border-color:#38bdf8;">
+    <div class="owner-modal-header">
+      <h2 style="color:#7dd3fc;">&#128100; Admin Menu</h2>
+      <button type="button" id="close-admin-btn" style="padding:4px 10px;min-height:32px;">&#10005;</button>
+    </div>
+    <div id="admin-login-panel" style="display:flex;flex-direction:column;gap:9px;">
+      <input id="gm-admin-login-email" type="email" autocomplete="username" placeholder="Your email" style="width:100%;padding:10px;">
+      <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Your password" style="width:100%;padding:10px;">
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="gm-admin-signin" style="flex:1;border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
+        <button type="button" id="gm-admin-signup" style="flex:1;">Create Account</button>
+      </div>
+      <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Use your own email and password. The Owner must approve your account before Admin tools unlock.</div>
+    </div>
+    <div id="admin-tools-panel" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
+      <div style="font-size:12px;color:#7dd3fc;font-weight:700;">RESTRICTED ADMIN TOOLS</div>
+      <button type="button" id="gm-admin-best-move" style="border-color:#38bdf8;color:#7dd3fc;">&#128161; Highlight Best Move</button>
+      <div class="mod-toggle" id="gm-admin-freeze"><span>❄️ Freeze Opponent</span><span id="gm-admin-freeze-state">OFF</span></div>
+      <button type="button" id="gm-admin-logout">Sign Out</button>
+    </div>
+  </div>
+</div>
+
 <!-- Owner login panel; owner tools remain hidden until Supabase verifies the owner account. -->
 <div class="modal-backdrop hidden" id="owner-backdrop">
   <div class="owner-modal">
@@ -1248,6 +1274,15 @@ if ("serviceWorker" in navigator) {
         <div id="gm-owner-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the Supabase owner account created for this project.</div>
       </div>
       <div id="owner-tools-panel" class="hidden">
+      <div class="tag-giver-box" style="border-color:#38bdf8;">
+        <span style="font-size:12px;font-weight:800;color:#7dd3fc;">&#128100; ADMIN ACCOUNT ACCESS</span>
+        <input id="gm-admin-email" type="email" placeholder="Admin's email address" autocomplete="email" style="width:100%;padding:10px;">
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="gm-grant-admin" style="flex:1;border-color:#38bdf8;color:#7dd3fc;">Grant Admin</button>
+          <button type="button" id="gm-revoke-admin" style="flex:1;border-color:#ff5252;color:#ff8a80;">Remove Admin</button>
+        </div>
+        <div id="gm-admin-manage-status" style="font-size:12px;color:var(--text-muted);">The person must create an account with their own email first. Only the Owner can grant access.</div>
+      </div>
       <div class="tag-giver-box">
         <span style="font-size:12px; font-weight:800; color:#ffd700;">&#127991; OWNER BADGES &amp; TAGS</span>
         <div style="display:grid;gap:8px;margin-top:8px;">
@@ -3958,6 +3993,17 @@ if ("serviceWorker" in navigator) {
     if (toolsPanel) toolsPanel.classList.toggle('hidden', !gmOwnerVerified);
     ownerUnlocked = !!gmOwnerVerified;
     if (ownerBackdrop) ownerBackdrop.classList.toggle('owner-authenticated', !!gmOwnerVerified);
+    updateAdminButtonVisibility();
+  }
+  const adminBackdrop = document.getElementById('admin-backdrop');
+  let gmAdminVerified = false;
+  function updateAdminButtonVisibility() {
+    const btn = document.getElementById('open-admin-btn');
+    const login = document.getElementById('admin-login-panel');
+    const tools = document.getElementById('admin-tools-panel');
+    if (btn) btn.classList.toggle('hidden', !gmAdminVerified);
+    if (login) login.classList.toggle('hidden', !!gmAdminVerified);
+    if (tools) tools.classList.toggle('hidden', !gmAdminVerified);
   }  async function refreshRemotePlayerTags() {
     const client = window.gmSupabase;
     if (!client || !myProfile.username) return;
@@ -4359,6 +4405,10 @@ if ("serviceWorker" in navigator) {
     ownerBackdrop.classList.remove('hidden');
   });
   if (closeOwnerBtn) closeOwnerBtn.addEventListener('click', () => ownerBackdrop.classList.add('hidden'));
+  const openAdminBtn = document.getElementById('open-admin-btn');
+  const closeAdminBtn = document.getElementById('close-admin-btn');
+  if (openAdminBtn) openAdminBtn.addEventListener('click', () => adminBackdrop.classList.remove('hidden'));
+  if (closeAdminBtn) closeAdminBtn.addEventListener('click', () => adminBackdrop.classList.add('hidden'));
 
   const ownerAuthStatus = document.getElementById('gm-owner-auth-status');
   const tagStatus = document.getElementById('gm-tag-status');
@@ -4420,6 +4470,96 @@ if ("serviceWorker" in navigator) {
       ownerAuthStatus.textContent = e.message || 'Owner sign-in failed.';
     } finally { ownerLoginBtn.disabled = false; }
   });
+  const adminAuthStatus = document.getElementById('gm-admin-auth-status');
+  async function verifyGrandmasterAdmin() {
+    const client = window.gmSupabase;
+    if (!client) throw new Error('Secure connection is still loading.');
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) throw new Error('Sign in with your own email and password.');
+    const { data, error } = await client.rpc('is_grandmaster_admin');
+    if (error || data !== true) throw new Error('This account has not been approved by the Owner yet.');
+    gmAdminVerified = true;
+    updateAdminButtonVisibility();
+    if (adminAuthStatus) adminAuthStatus.textContent = 'Admin access verified.';
+    return client;
+  }
+  async function adminSignIn(createAccount) {
+    const client = window.gmSupabase;
+    const email = document.getElementById('gm-admin-login-email').value.trim();
+    const password = document.getElementById('gm-admin-login-password').value;
+    if (!client) { adminAuthStatus.textContent = 'Secure connection is loading.'; return; }
+    if (!email || !password) { adminAuthStatus.textContent = 'Enter your email and password.'; return; }
+    try {
+      const result = createAccount
+        ? await client.auth.signUp({ email, password })
+        : await client.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      if (createAccount && !result.data.session) {
+        adminAuthStatus.textContent = 'Account created. Check your email to confirm it, then ask the Owner to grant Admin access.';
+        return;
+      }
+      await verifyGrandmasterAdmin();
+      document.getElementById('gm-admin-login-password').value = '';
+    } catch (e) {
+      gmAdminVerified = false;
+      updateAdminButtonVisibility();
+      adminAuthStatus.textContent = e.message || 'Admin sign-in failed.';
+    }
+  }
+  document.getElementById('gm-admin-signin').addEventListener('click', () => adminSignIn(false));
+  document.getElementById('gm-admin-signup').addEventListener('click', () => adminSignIn(true));
+  document.getElementById('gm-admin-logout').addEventListener('click', async () => {
+    if (window.gmSupabase) await window.gmSupabase.auth.signOut();
+    gmAdminVerified = false;
+    updateAdminButtonVisibility();
+    adminBackdrop.classList.add('hidden');
+    adminAuthStatus.textContent = 'Signed out.';
+  });
+  const adminRestoreTimer = setInterval(async () => {
+    const client = window.gmSupabase;
+    if (!client) return;
+    clearInterval(adminRestoreTimer);
+    try {
+      const { data } = await client.auth.getSession();
+      if (data && data.session) await verifyGrandmasterAdmin();
+    } catch (_) { gmAdminVerified = false; updateAdminButtonVisibility(); }
+  }, 250);
+  document.getElementById('gm-grant-admin').addEventListener('click', async () => {
+    const email = document.getElementById('gm-admin-email').value.trim();
+    const status = document.getElementById('gm-admin-manage-status');
+    if (!email) { status.textContent = 'Enter the admin email.'; return; }
+    try {
+      const client = await verifyGrandmasterOwner();
+      const { error } = await client.rpc('grant_grandmaster_admin', { p_email: email });
+      if (error) throw error;
+      status.textContent = 'Admin access granted to ' + email + '.';
+    } catch (e) { status.textContent = e.message || 'Could not grant Admin access.'; }
+  });
+  document.getElementById('gm-revoke-admin').addEventListener('click', async () => {
+    const email = document.getElementById('gm-admin-email').value.trim();
+    const status = document.getElementById('gm-admin-manage-status');
+    if (!email) { status.textContent = 'Enter the admin email.'; return; }
+    try {
+      const client = await verifyGrandmasterOwner();
+      const { error } = await client.rpc('revoke_grandmaster_admin', { p_email: email });
+      if (error) throw error;
+      status.textContent = 'Admin access removed from ' + email + '.';
+    } catch (e) { status.textContent = e.message || 'Could not remove Admin access.'; }
+  });
+  document.getElementById('gm-admin-best-move').addEventListener('click', async () => {
+    try { await verifyGrandmasterAdmin(); } catch (e) { adminAuthStatus.textContent = e.message; return; }
+    if (gameOver) return;
+    hintMove = findBestMove(engine, 3);
+    renderBoard();
+    adminBackdrop.classList.add('hidden');
+  });
+  document.getElementById('gm-admin-freeze').addEventListener('click', async () => {
+    try { await verifyGrandmasterAdmin(); } catch (e) { adminAuthStatus.textContent = e.message; return; }
+    mods.freezeOpponent = !mods.freezeOpponent;
+    document.getElementById('gm-admin-freeze').classList.toggle('active', mods.freezeOpponent);
+    document.getElementById('gm-admin-freeze-state').textContent = mods.freezeOpponent ? 'ON' : 'OFF';
+  });
+
   async function changeRemotePlayerTag(remove) {
     const username = document.getElementById('gm-tag-username').value.trim().replace(/^@+/, '').slice(0,18);
     const tag = document.getElementById('gm-tag-choice').value;
