@@ -4065,11 +4065,13 @@ if ("serviceWorker" in navigator) {
     if (!list) return;
     if (!Array.isArray(myProfile.ownedPieceStyles)) myProfile.ownedPieceStyles = ['classic'];
     if (!myProfile.ownedPieceStyles.includes('classic')) myProfile.ownedPieceStyles.unshift('classic');
-    if (balance) balance.textContent = 'Elo: ' + playerElo;
+    const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
+    if (balance) balance.textContent = 'Peak Elo: ' + peakElo;
     list.replaceChildren();
     PIECE_SHOP_ITEMS.forEach(item => {
       const owned = myProfile.ownedPieceStyles.includes(item.id);
       const active = (myProfile.pieceStyle || 'classic') === item.id;
+      const eligible = peakElo >= item.price;
       const card = document.createElement('div');
       card.style.cssText = 'background:#202938;border:1px solid '+(active?'#facc15':'#475569')+';border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0;';
       const preview = document.createElement('div');
@@ -4078,19 +4080,18 @@ if ("serviceWorker" in navigator) {
       const name = document.createElement('strong'); name.textContent = item.name; name.style.fontSize='12px';
       const desc = document.createElement('span'); desc.textContent=item.desc; desc.style.cssText='font-size:10px;color:#cbd5e1;min-height:25px;';
       const btn = document.createElement('button'); btn.type='button'; btn.style.cssText='font-size:11px;padding:6px;';
-      btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : item.price + ' Elo · Buy';
-      btn.disabled = active;
+      btn.textContent = active ? '✓ Equipped' : owned ? 'Equip' : eligible ? 'Unlock · ' + item.price + ' Elo' : 'Requires ' + item.price + ' Elo';
+      btn.disabled = active || (!owned && !eligible);
       btn.addEventListener('click', () => {
         if (owned) { myProfile.pieceStyle=item.id; savePlayerProfile(); renderBoard(); renderPieceShop(); if(status)status.textContent=item.name+' equipped!'; return; }
-        if (playerElo < item.price) { if(status)status.textContent='You need '+(item.price-playerElo)+' more Elo to buy '+item.name+'.'; return; }
-        playerElo -= item.price;
+        const currentPeakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
+        if (currentPeakElo < item.price) { if(status)status.textContent='Reach '+item.price+' Elo to unlock '+item.name+'. Your Elo will not be spent.'; return; }
         myProfile.ownedPieceStyles.push(item.id);
         myProfile.pieceStyle=item.id;
         savePlayerProfile();
-        updatePlayerBars();
         renderBoard();
         renderPieceShop();
-        if(status)status.textContent=item.name+' unlocked and equipped!';
+        if(status)status.textContent=item.name+' unlocked and equipped! No Elo was spent.';
       });
       card.append(preview,name,desc,btn); list.appendChild(card);
     });
