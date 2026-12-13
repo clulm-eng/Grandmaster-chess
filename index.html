@@ -2853,7 +2853,7 @@ if ("serviceWorker" in navigator) {
     if (next) {
       mods.godMode = next.godMode; mods.freeMove = next.freeMove; mods.doubleTurn = next.doubleTurn;
       mods.royalShield = next.royalShield; mods.freezeOpponent = next.freezeOpponent; mods.instantPromotion = next.instantPromotion;
-    } else if (!ownerUnlocked && !gmAdminVerified) {
+    } else {
       mods.godMode = false; mods.freeMove = false; mods.doubleTurn = false; mods.doubleTurnUsed = false;
       mods.royalShield = false; mods.freezeOpponent = false; mods.instantPromotion = false;
     }
@@ -4961,10 +4961,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   const unlockedSpecialTagsEl = document.getElementById('unlocked-special-tags');
   const ownerBackdrop = document.getElementById('owner-backdrop');
 
-  function syncOwnerBoardAfterMod() {
+  async function syncOwnerBoardAfterMod() {
     saveActiveGameState();
-    if (typeof window.gmSyncOnlineBoard === 'function') window.gmSyncOnlineBoard();
-    if (typeof window.gmSyncOnlineMods === 'function') window.gmSyncOnlineMods();
+    if (typeof window.gmSyncOnlineMods === 'function') await window.gmSyncOnlineMods();
+    if (typeof window.gmSyncOnlineBoard === 'function') await window.gmSyncOnlineBoard();
   }
 
   function resetOwnerAdminMods() {
@@ -5737,9 +5737,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
   const ownerLogoutBtn = document.getElementById('gm-owner-logout');
   if (ownerLogoutBtn) ownerLogoutBtn.addEventListener('click', async () => {
+    resetOwnerAdminMods();
+    if (typeof window.gmSyncOnlineMods === 'function') await window.gmSyncOnlineMods();
+    if (typeof window.gmSyncOnlineBoard === 'function') await window.gmSyncOnlineBoard();
     if (window.gmSupabase) await window.gmSupabase.auth.signOut();
     gmOwnerVerified = false; gmAdminVerified = false; ownerUnlocked = false;
-    resetOwnerAdminMods();
     updateOwnerButtonVisibility(); updateAdminButtonVisibility();
     ownerBackdrop.classList.add('hidden'); adminBackdrop.classList.add('hidden');
     if (ownerAuthStatus) ownerAuthStatus.textContent = 'Signed out of the Owner account.';
@@ -5823,9 +5825,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   }
   document.getElementById('gm-admin-signin').addEventListener('click', () => adminSignIn());
   document.getElementById('gm-admin-logout').addEventListener('click', async () => {
+    resetOwnerAdminMods();
+    if (typeof window.gmSyncOnlineMods === 'function') await window.gmSyncOnlineMods();
+    if (typeof window.gmSyncOnlineBoard === 'function') await window.gmSyncOnlineBoard();
     if (window.gmSupabase) await window.gmSupabase.auth.signOut();
     gmAdminVerified = false; gmOwnerVerified = false; ownerUnlocked = false;
-    resetOwnerAdminMods();
     updateOwnerButtonVisibility();
     updateAdminButtonVisibility();
     adminBackdrop.classList.add('hidden');
