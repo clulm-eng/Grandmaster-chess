@@ -1214,13 +1214,6 @@ if ("serviceWorker" in navigator) {
         <div id="saved-accounts-list" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
       </div>
 
-      <div style="background:#141310; border:1px dashed #383531; border-radius:8px; padding:9px 10px; display:flex; flex-direction:column; gap:6px;">
-        <span style="font-size:11px; color:#38bdf8; font-weight:700;">&#128273; HAVE AN ACCOUNT KEY? RESTORE ANYWHERE:</span>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="auth-recovery-key-input" class="text-input" placeholder="Paste CHESSKEY-... to sign back in" style="padding:7px 9px; font-size:12px;">
-          <button type="button" id="auth-restore-key-btn" style="background:#38bdf8; border-color:#38bdf8; color:#111; padding:7px 11px; font-size:12px; white-space:nowrap;">Restore</button>
-        </div>
-      </div>
     </div>
 
     <div id="account-logged-in-view" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
@@ -1238,16 +1231,6 @@ if ("serviceWorker" in navigator) {
         </div>
       </div>
 
-      <div style="background:#141310; border:1px solid #383531; border-radius:8px; padding:9px 10px; display:flex; flex-direction:column; gap:6px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:11px; color:#ffd700; font-weight:700;">&#128273; PORTABLE ACCOUNT KEY (BACKUP):</span>
-          <span id="acc-key-copied-msg" style="font-size:11px; color:#8ce02c; font-weight:700;"></span>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="acc-portable-key-display" class="text-input" readonly style="padding:6px 8px; font-size:11px; color:#ccc; font-family:monospace;">
-          <button type="button" id="acc-copy-key-btn" style="background:#ffd700; border-color:#ffd700; color:#111; padding:6px 10px; font-size:12px; white-space:nowrap;">Copy Key</button>
-        </div>
-      </div>
 
       <div style="display:flex; gap:8px;">
         <button type="button" class="primary" id="acc-sync-now-btn" style="flex:1; background:#26c2a3; border-color:#26c2a3; color:#111;">&#9729; Sync Progress Now</button>
@@ -2653,46 +2636,7 @@ if ("serviceWorker" in navigator) {
     return record.passwordHash === sha;
   }
 
-  function generatePortableAccountKey(record) {
-    if (!record || !record.username) return '';
-    try {
-      const compact = {
-        u: record.username,
-        p: record.passwordHash || '',
-        f: record.fallbackHash || '',
-        c: record.createdAt || Date.now(),
-        d: {
-          profile: (record.data && record.data.profile) || myProfile,
-          elo: (record.data && typeof record.data.elo === 'number') ? record.data.elo : playerElo,
-          stats: (record.data && record.data.stats) || eloStats,
-          prefs: (record.data && record.data.prefs) || { theme: 'classic', muted: false },
-          updatedAt: Date.now()
-        }
-      };
-      const encoded = encodeUtf8Base64(JSON.stringify(compact));
-      return encoded ? `CHESSKEY-${encoded}` : '';
-    } catch (_) { return ''; }
-  }
-
-  function parsePortableAccountKey(keyStr) {
-    try {
-      const clean = String(keyStr || '').trim();
-      if (!clean.startsWith('CHESSKEY-')) return null;
-      const jsonStr = decodeUtf8Base64(clean.slice('CHESSKEY-'.length));
-      if (!jsonStr) return null;
-      const parsed = JSON.parse(jsonStr);
-      if (!parsed || !parsed.u) return null;
-      return {
-        username: parsed.u,
-        passwordHash: parsed.p || computeFallbackHash(''),
-        fallbackHash: parsed.f || parsed.p || computeFallbackHash(''),
-        createdAt: parsed.c || Date.now(),
-        data: parsed.d || {}
-      };
-    } catch (_) { return null; }
-  }
-
-  function mergeAccountsMaps(baseMap, incomingMap) {
+(baseMap, incomingMap) {
     const merged = { ...(baseMap || {}) };
     if (!incomingMap || typeof incomingMap !== 'object') return merged;
     Object.keys(incomingMap).forEach((rawKey) => {
@@ -2758,6 +2702,12 @@ if ("serviceWorker" in navigator) {
   }
 
   let activeAccountUsername = restorePersistedSessionSync();
+  // Strip account-key fragments created by older versions from the address bar.
+  try {
+    if (window.location.hash && window.location.hash.startsWith('#acct=')) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  } catch (_) {}
 
   function persistActiveSession(username, recordOverride = null) {
     if (username && typeof username === 'string') {
@@ -2765,16 +2715,7 @@ if ("serviceWorker" in navigator) {
       activeAccountUsername = clean;
       writeStorageItem(ACTIVE_ACCOUNT_KEY, clean);
       writeStorageItem(SESSION_BACKUP_KEY, { signedIn: true, username: clean, signedInAt: Date.now() });
-      const db = loadAccountsDB();
-      const rec = recordOverride || db[normalizeAccountKey(clean)];
-      if (rec) {
-        try {
-          const keyToken = generatePortableAccountKey(rec);
-          if (keyToken && keyToken.length < 3500) {
-            history.replaceState(null, '', `#acct=${encodeURIComponent(keyToken)}`);
-          }
-        } catch (_) {}
-      }
+      // Keep the signed-in session in browser storage; never expose account keys in the URL.
     } else {
       activeAccountUsername = null;
       removeStorageItem(ACTIVE_ACCOUNT_KEY);
@@ -2844,8 +2785,6 @@ if ("serviceWorker" in navigator) {
     }
     saveAccountsDB(db);
     persistActiveSession(activeAccountUsername, db[key]);
-    const keyDisplayEl = document.getElementById('acc-portable-key-display');
-    if (keyDisplayEl) keyDisplayEl.value = generatePortableAccountKey(db[key]);
     const lastSavedEl = document.getElementById('acc-last-saved');
     if (lastSavedEl) {
       const now = new Date();
@@ -2909,17 +2848,11 @@ if ("serviceWorker" in navigator) {
       const sumPeak = document.getElementById('acc-summary-peak');
       const sumRec = document.getElementById('acc-summary-record');
       const sumBadges = document.getElementById('acc-summary-badges');
-      const keyDisplayEl = document.getElementById('acc-portable-key-display');
       if (sumName) sumName.textContent = `${myProfile.name} (@${myProfile.username})`;
       if (sumElo) sumElo.textContent = playerElo;
       if (sumPeak) sumPeak.textContent = Math.max(playerElo, eloStats.peak || 800);
       if (sumRec) sumRec.textContent = `${eloStats.wins || 0}W / ${eloStats.losses || 0}L / ${eloStats.draws || 0}D`;
       if (sumBadges) sumBadges.textContent = Math.max(1, (myProfile.grantedTags || []).length);
-      if (keyDisplayEl) {
-        const db = loadAccountsDB();
-        const rec = db[normalizeAccountKey(activeAccountUsername)];
-        if (rec) keyDisplayEl.value = generatePortableAccountKey(rec);
-      }
     } else {
       if (openAccountBtn) openAccountBtn.innerHTML = '&#128274; Sign In';
       if (stripEl) stripEl.classList.remove('signed-in');
@@ -4765,46 +4698,7 @@ if ("serviceWorker" in navigator) {
     });
   }
 
-  const accCopyKeyBtn = document.getElementById('acc-copy-key-btn');
-  const accPortableKeyDisplay = document.getElementById('acc-portable-key-display');
-  const accKeyCopiedMsg = document.getElementById('acc-key-copied-msg');
-  if (accCopyKeyBtn && accPortableKeyDisplay) {
-    accCopyKeyBtn.addEventListener('click', () => {
-      const val = accPortableKeyDisplay.value;
-      if (!val) return;
-      accPortableKeyDisplay.select();
-      try { document.execCommand('copy'); } catch (_) {}
-      if (accKeyCopiedMsg) {
-        accKeyCopiedMsg.textContent = '✓ Key Copied!';
-        setTimeout(() => { accKeyCopiedMsg.textContent = ''; }, 2500);
-      }
-      sfx.move();
-    });
-  }
 
-  const authRecoveryKeyInput = document.getElementById('auth-recovery-key-input');
-  const authRestoreKeyBtn = document.getElementById('auth-restore-key-btn');
-  if (authRestoreKeyBtn && authRecoveryKeyInput) {
-    authRestoreKeyBtn.addEventListener('click', () => {
-      const restoredRec = parsePortableAccountKey(authRecoveryKeyInput.value);
-      if (!restoredRec) {
-        if (authFeedback) authFeedback.textContent = 'Invalid Account Key. Paste the full CHESSKEY-... code.';
-        return;
-      }
-      const db = loadAccountsDB();
-      const norm = normalizeAccountKey(restoredRec.username);
-      db[norm] = mergeAccountsMaps(db, { [norm]: restoredRec })[norm];
-      saveAccountsDB(db);
-      persistActiveSession(db[norm].username, db[norm]);
-      applyAccountSnapshot(db[norm]);
-      authRecoveryKeyInput.value = '';
-      accountBackdrop.classList.add('hidden');
-      statusBanner.textContent = `🔑 Account @${db[norm].username} restored & signed in (${playerElo} Elo)!`;
-      sfx.check();
-    });
-  }
-
-  // Owner Panel Wiring
   const openOwnerBtn = document.getElementById('open-owner-btn');
   const closeOwnerBtn = document.getElementById('close-owner-btn');
   if (openOwnerBtn) openOwnerBtn.addEventListener('click', () => {
