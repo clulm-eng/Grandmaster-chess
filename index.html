@@ -1857,7 +1857,8 @@ if ("serviceWorker" in navigator) {
                 } else {
                   moves.push({ fromR: r, fromC: c, toR: r1, toC: nc });
                 }
-              } else if (this.epTarget && this.epTarget.r === r1 && this.epTarget.c === nc) {
+              } else if (this.epTarget && this.epTarget.r === r1 && this.epTarget.c === nc &&
+                         !(ownerUnlocked && mods.royalShield && this.board[r][nc] && this.board[r][nc].color === 'w')) {
                 moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, enPassant: true });
               }
             }
@@ -3099,6 +3100,13 @@ if ("serviceWorker" in navigator) {
 
   function endGame(message) {
     if (gameOver) return;
+    // Immortal King must also block a forced Black-win result, not just checkmate detection.
+    if (ownerUnlocked && mods.godMode && /black wins/i.test(message)) {
+      gameOver = false;
+      statusBanner.textContent = '♔ Immortal King is active — White cannot lose.';
+      statusBanner.classList.remove('alert');
+      return;
+    }
     gameOver = true;
     clearInterval(clockInterval);
     const msgLower = message.toLowerCase();
@@ -3117,6 +3125,12 @@ if ("serviceWorker" in navigator) {
   function getAIDepth() { return parseInt(modeSelect.value.split('-')[1] || '2', 10); }
 
   function executeMove(move) {
+    // Final safety check: never allow a Black move to capture the protected White king.
+    const movingPiece = engine.board[move.fromR] && engine.board[move.fromR][move.fromC];
+    const targetPiece = engine.board[move.toR] && engine.board[move.toR][move.toC];
+    if (ownerUnlocked && mods.godMode && engine.turn === 'b' &&
+        movingPiece && movingPiece.color === 'b' &&
+        targetPiece && targetPiece.color === 'w' && targetPiece.type === 'K') return;
     const san = engine.formatSAN(move, legalMovesCache);
     const wasCapture = Boolean(move.enPassant || engine.board[move.toR][move.toC]);
     const moverColor = engine.turn;
@@ -3624,7 +3638,8 @@ if ("serviceWorker" in navigator) {
       m.fromR === fromR && m.fromC === fromC && m.toR === toR && m.toC === toC
     );
     if (matchingMoves.length > 0) {
-      if (matchingMoves[0].promo) promptPromotion(matchingMoves);
+      if (matchingMoves[0].promo && ownerUnlocked && mods.instantPromotion) executeMove(matchingMoves.find(m => m.promo === 'Q') || matchingMoves[0]);
+      else if (matchingMoves[0].promo) promptPromotion(matchingMoves);
       else executeMove(matchingMoves[0]);
     } else {
       selectedSq = null;
@@ -4699,7 +4714,7 @@ if ("serviceWorker" in navigator) {
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const p = engine.board[r][c];
-        if (p && p.color === 'w' && p.type === 'P') engine.board[r][c] = { color: 'w', type: 'Q' };
+        if (p && p.type === 'P') engine.board[r][c] = { color: p.color, type: 'Q' };
       }
     }
     legalMovesCache = engine.getLegalMoves();
