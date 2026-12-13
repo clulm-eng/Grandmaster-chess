@@ -4001,7 +4001,10 @@ if ("serviceWorker" in navigator) {
     const btn = document.getElementById('open-admin-btn');
     const login = document.getElementById('admin-login-panel');
     const tools = document.getElementById('admin-tools-panel');
-    if (btn) btn.classList.toggle('hidden', !gmAdminVerified);
+    if (btn) {
+      btn.classList.remove('hidden');
+      btn.textContent = gmAdminVerified ? '♟ Admin Menu' : '♙ Admin Login';
+    }
     if (login) login.classList.toggle('hidden', !!gmAdminVerified);
     if (tools) tools.classList.toggle('hidden', !gmAdminVerified);
   }  async function refreshRemotePlayerTags() {
