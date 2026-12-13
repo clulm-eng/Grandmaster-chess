@@ -97,3 +97,14 @@ revoke all on function public.revoke_grandmaster_admin(text) from public, anon;
 grant execute on function public.is_grandmaster_admin() to authenticated;
 grant execute on function public.grant_grandmaster_admin(text) to authenticated;
 grant execute on function public.revoke_grandmaster_admin(text) to authenticated;
+
+-- Grant Admin access to the designated Supabase Auth UID.
+-- This mirrors the Owner UID-based authorization model.
+insert into public.grandmaster_admins (user_id, granted_by)
+values (
+  '1042ea52-7c99-455f-b320-98f5f1d94807'::uuid,
+  '3f4c0f3d-2633-421d-902d-896ea925041d'::uuid
+)
+on conflict (user_id) do update
+set granted_by = excluded.granted_by,
+    granted_at = now();
