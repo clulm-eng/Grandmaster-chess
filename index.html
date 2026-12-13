@@ -4628,6 +4628,24 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           else if (pieceStyle === 'toxic') { pieceDiv.style.filter = 'sepia(.55) saturate(4) hue-rotate(45deg) brightness(1.18) drop-shadow(0 0 6px #a3e635) drop-shadow(0 0 14px #4d7c0f)'; }
           else if (pieceStyle === 'crystal') { pieceDiv.style.filter = 'saturate(2.1) hue-rotate(245deg) brightness(1.22) drop-shadow(0 0 5px #f0abfc) drop-shadow(0 0 12px #67e8f9) drop-shadow(0 0 18px #c084fc)'; }
           sq.appendChild(pieceDiv);
+
+          // Show the move-quality label at the top-right of the piece that just moved.
+          if (lastMove && lastMove.toR === r && lastMove.toC === c && lastClassification && lastClassification.cls) {
+            const quality = lastClassification.cls;
+            const qualityBadge = document.createElement('div');
+            qualityBadge.className = 'move-quality-on-piece move-quality-' + quality.key;
+            qualityBadge.textContent = quality.label === 'Great Move' ? 'GREAT' :
+              quality.label === 'Best Move' ? 'BEST' :
+              quality.label === 'Excellent' ? 'EXCELLENT' :
+              quality.label === 'Brilliant' ? 'BRILLIANT' :
+              quality.label === 'Good' ? 'GOOD' :
+              quality.label === 'Book Move' ? 'BOOK' :
+              quality.label.toUpperCase();
+            qualityBadge.title = quality.label + ': ' + (lastClassification.comment || '');
+            qualityBadge.setAttribute('aria-label', qualityBadge.title);
+            qualityBadge.style.cssText = 'position:absolute;top:2px;right:2px;z-index:18;max-width:96%;padding:2px 4px;border-radius:5px;background:' + quality.color + ';color:#fff;font:900 clamp(6px,0.85vw,9px)/1.15 Arial,sans-serif;letter-spacing:.15px;text-shadow:0 1px 2px rgba(0,0,0,.65);box-shadow:0 1px 4px rgba(0,0,0,.45);white-space:nowrap;pointer-events:none;overflow:hidden;text-overflow:ellipsis;';
+            sq.appendChild(qualityBadge);
+          }
         }
 
         const targetMove = destMoves.find(m => m.toR === r && m.toC === c);
@@ -6981,13 +6999,14 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
       <li>Fixed Admin Freeze so it actually blocks the opponent's turn, and fixed moderation bans to remove players from active games as well as block future online play.</li>
       <li>Fixed private-room joining to use the signed-in player's account ID.</li>
       <li>Owner tag grants now support the full badge list, while keeping Founder reserved for the Owner. Added an Owner sign-out button.</li>
+      <li>Every move now gets a quality label on the top-right of the moved piece: Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake or Blunder.</li>
     </ul>
     <button id="gm-update-close" type="button" style="margin-top:18px;width:100%;padding:11px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-owner-admin-fixes-3';
+  const version = '2026-12-13-move-quality-labels-4';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
