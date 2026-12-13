@@ -4337,7 +4337,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           if (svg) pieceDiv.innerHTML = svg;
           else { pieceDiv.textContent = ({K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'}[piece.type] || ''); pieceDiv.style.fontSize = 'min(9vw,56px)'; }
           const pieceStyle = myProfile.pieceStyle || 'classic';
-          if (pieceStyle === 'royal') { pieceDiv.style.filter = 'sepia(1) saturate(2.8) hue-rotate(350deg) drop-shadow(0 0 5px #facc15)'; }
+          if (pieceStyle === 'royal') { pieceDiv.style.filter = 'brightness(1.12) sepia(1) saturate(5.5) hue-rotate(2deg) contrast(1.18) drop-shadow(0 0 2px #fff1a6) drop-shadow(0 0 6px #facc15) drop-shadow(0 0 12px #d97706)'; }
           else if (pieceStyle === 'neon') { pieceDiv.style.filter = 'drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 7px #2563eb)'; }
           else if (pieceStyle === 'shadow') { pieceDiv.style.filter = 'brightness(.72) drop-shadow(0 0 5px #a78bfa)'; }
           else if (pieceStyle === 'ice') { pieceDiv.style.filter = 'saturate(.45) brightness(1.3) drop-shadow(0 0 6px #7dd3fc)'; }
