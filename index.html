@@ -1336,33 +1336,40 @@ table { max-width: 100%; }
     button:not(.square):not(.piece):not(.sidebar-tab-btn) { padding: 8px 9px; }
   }
 
-/* Mobile sidebar dock: keep the panel and tab buttons in separate, non-overlapping rows. */
+/* Mobile bottom dock: reserve its full footprint and use fixed grid rows
+   so the content panel can never collide with the tab bar or page controls. */
 @media (max-width: 700px) {
-  body { padding-bottom: calc(42vh + 28px + env(safe-area-inset-bottom)); }
+  body {
+    padding-bottom: calc(min(38vh, 320px) + 36px + env(safe-area-inset-bottom)) !important;
+  }
   .sidebar-workspace {
     position: fixed !important;
     left: 8px;
     right: 8px;
-    bottom: max(8px, env(safe-area-inset-bottom));
+    bottom: calc(8px + env(safe-area-inset-bottom));
     z-index: 1200;
-    display: flex !important;
-    flex-direction: column !important;
+    display: grid !important;
+    grid-template-rows: minmax(0, 1fr) 56px;
     align-items: stretch !important;
     gap: 8px !important;
-    height: auto;
-    max-height: 38vh;
+    height: min(38vh, 320px) !important;
+    max-height: min(38vh, 320px) !important;
     min-height: 0 !important;
+    box-sizing: border-box;
     padding: 8px;
     border: 1px solid rgba(170,185,210,.24);
     border-radius: 16px;
     background: rgba(15,21,31,.98);
     box-shadow: 0 12px 38px rgba(0,0,0,.55);
     backdrop-filter: blur(16px);
+    overflow: hidden;
   }
   .sidebar-tab-content {
     order: 1;
-    flex: 1 1 auto !important;
+    display: flex;
+    flex: none !important;
     min-height: 0 !important;
+    height: 100%;
     max-height: none !important;
     width: 100%;
     overflow-y: auto !important;
@@ -1373,12 +1380,14 @@ table { max-width: 100%; }
     display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
-    flex: 0 0 56px !important;
+    flex: none !important;
     width: 100%;
+    height: 56px;
     min-height: 56px;
     gap: 8px;
     margin: 0 !important;
     padding: 5px;
+    box-sizing: border-box;
     overflow: visible !important;
   }
   .sidebar-tab-btn {
@@ -7215,7 +7224,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-bot-classic-skin-color-fix-13';
+  const version = '2026-12-13-bottom-dock-overlap-fix-14';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
