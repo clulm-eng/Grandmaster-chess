@@ -894,38 +894,29 @@
     .leaderboard-sidebar.collapsed .lb-header { flex-direction: row; }
     .leaderboard-sidebar.collapsed .lb-title-text { writing-mode: horizontal-tb; transform: none; }
   }
-/* GRANDMASTER CHESS ANIMATIONS */
-
-.piece {
-  transition: transform 0.25s ease, opacity 0.25s ease;
-}
-
-.square.in-check::after {
-  animation: kingPulse 1s infinite alternate;
-}
-
-@keyframes kingPulse {
-  from { opacity: 0.25; }
-  to { opacity: 0.9; }
-}
-
-.square.last-move {
-  animation: moveGlow 0.6s ease;
-}
-
-@keyframes moveGlow {
-  0% { box-shadow: inset 0 0 0 gold; }
-  50% { box-shadow: inset 0 0 18px gold; }
-  100% { box-shadow: inset 0 0 0 gold; }
-}
-
-button {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-button:active {
-  transform: scale(0.96);
-  box-shadow: 0 0 12px gold;
+/* GRANDMASTER CHESS — SMOOTH MOTION */
+.square { transition: filter .18s ease, box-shadow .22s ease; }
+.square:active { filter: brightness(1.12); }
+.piece { transform-origin: center; will-change: transform, opacity; }
+.square.selected { animation: selectedSquare .55s ease-in-out infinite alternate; }
+@keyframes selectedSquare { from { box-shadow: inset 0 0 0 2px rgba(255,215,0,.38); } to { box-shadow: inset 0 0 0 3px rgba(255,215,0,.9), inset 0 0 18px rgba(255,215,0,.2); } }
+.square.in-check::after { animation: kingPulse 1.05s ease-in-out infinite alternate; }
+@keyframes kingPulse { from { opacity: .22; } to { opacity: .9; } }
+.square.last-move { animation: moveGlow .72s ease-out; }
+@keyframes moveGlow { 0% { box-shadow: inset 0 0 0 0 rgba(255,215,0,0); } 45% { box-shadow: inset 0 0 22px 2px rgba(255,215,0,.55); } 100% { box-shadow: inset 0 0 0 0 rgba(255,215,0,0); } }
+.move-dot { animation: legalMovePulse 1.15s ease-in-out infinite; }
+@keyframes legalMovePulse { 0%,100% { transform: scale(.78); opacity: .55; } 50% { transform: scale(1.12); opacity: 1; } }
+.capture-ring { animation: capturePulse 1.2s ease-in-out infinite; }
+@keyframes capturePulse { 0%,100% { transform: scale(.94); opacity: .65; } 50% { transform: scale(1.04); opacity: 1; } }
+button { transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, filter .2s ease; }
+button:hover { filter: brightness(1.12); }
+button:active { transform: scale(.965); box-shadow: 0 0 12px rgba(255,215,0,.28); }
+.modal-backdrop:not(.hidden) { animation: backdropIn .2s ease-out; }
+.modal-backdrop:not(.hidden) > * { animation: modalIn .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3582,6 +3573,13 @@ if ("serviceWorker" in navigator) {
       legalMovesCache = engine.getLegalMoves();
     }
 
+    // Capture the moving piece before rebuilding the squares (FLIP animation).
+    let moveOriginRect = null;
+    if (lastMove) {
+      const originSquare = boardEl.querySelector(`.square[data-r="${lastMove.fromR}"][data-c="${lastMove.fromC}"]`);
+      const originPiece = originSquare && originSquare.querySelector('.piece');
+      if (originPiece) moveOriginRect = originPiece.getBoundingClientRect();
+    }
     boardEl.style.display = 'grid';
     boardEl.style.gridTemplateColumns = 'repeat(8, minmax(0, 1fr))';
     boardEl.style.gridTemplateRows = 'repeat(8, minmax(0, 1fr))';
@@ -3652,6 +3650,21 @@ if ("serviceWorker" in navigator) {
           handleSquareClick(r, c);
         });
         boardEl.appendChild(sq);
+      }
+    }
+    // Animate only when the previous board actually contained the piece at the
+    // recorded origin, so selection renders and initial loads stay motionless.
+    if (moveOriginRect && lastMove) {
+      const targetSquare = boardEl.querySelector(`.square[data-r="${lastMove.toR}"][data-c="${lastMove.toC}"]`);
+      const targetPiece = targetSquare && targetSquare.querySelector('.piece');
+      if (targetPiece && typeof targetPiece.animate === 'function') {
+        const targetRect = targetPiece.getBoundingClientRect();
+        const dx = moveOriginRect.left - targetRect.left;
+        const dy = moveOriginRect.top - targetRect.top;
+        targetPiece.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(.92)`, opacity: .72 },
+          { transform: 'translate(0, 0) scale(1)', opacity: 1 }
+        ], { duration: 230, easing: 'cubic-bezier(.2,.78,.22,1)', fill: 'both' });
       }
     }
   }
