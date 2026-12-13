@@ -51,6 +51,38 @@
     padding: 12px;
   }
 
+  .live-player-count {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    z-index: 90;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    border-radius: 999px;
+    background: rgba(18, 24, 19, 0.94);
+    color: #eaffef;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.35);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+  }
+  .live-player-count .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 9px rgba(34,197,94,.8);
+  }
+  .live-player-count strong {
+    color: #86efac;
+    font-variant-numeric: tabular-nums;
+  }
+
   .app-container {
     display: flex;
     gap: 16px;
@@ -930,6 +962,10 @@ if ("serviceWorker" in navigator) {
 </script>
 </head>
 <body>
+
+<div class="live-player-count" id="gm-live-player-count" aria-live="polite" title="Signed-in players active within the last two minutes">
+  <span class="live-dot"></span><strong id="gm-live-player-number">0</strong><span>PLAYERS ONLINE</span>
+</div>
 
 <div class="app-container">
   <!-- Global Elo Leaderboard -->
@@ -2414,9 +2450,12 @@ if ("serviceWorker" in navigator) {
     const directoryEl = document.getElementById('gm-player-directory');
     const countEl = document.getElementById('gm-player-count');
     const searchEl = document.getElementById('gm-player-search');
+    const liveCountEl = document.getElementById('gm-live-player-number');
     if (!listEl) return;
 
     const sorted = livePlayers.slice().sort((a, b) => (b.elo || 800) - (a.elo || 800));
+    const onlineCount = sorted.filter(p => p.last_seen && (Date.now() - new Date(p.last_seen).getTime() < 120000)).length;
+    if (liveCountEl) liveCountEl.textContent = String(onlineCount);
     const myKey = String(activeAccountUsername || myProfile.username || '').trim().replace(/^@+/, '').toLowerCase();
     const myIdx = myKey ? sorted.findIndex(p => String(p.username || '').toLowerCase() === myKey) : -1;
     if (rankNumEl) rankNumEl.textContent = myIdx >= 0 ? `#${myIdx + 1}` : '#--';
