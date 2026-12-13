@@ -1293,6 +1293,11 @@ if ("serviceWorker" in navigator) {
         <button type="button" id="mod-clear-chat" style="border-color:#ff5252; color:#ff8a80;">&#128465; Clear Chat</button>
       </div>
 
+        <div class="mod-toggle" id="mod-freeze-opponent"><span>❄️ Freeze Opponent</span><span id="freeze-opponent-state">OFF</span></div>
+        <div class="mod-toggle" id="mod-instant-promotion"><span>♛ Instant Promotion</span><span id="instant-promotion-state">OFF</span></div>
+        <button type="button" id="mod-teleport-king">♔ King Teleport: OFF</button>
+        <button type="button" id="mod-undo-any">↶ Undo Any Move</button>
+        <button type="button" id="mod-clear-board" style="border-color:#ff5252;color:#ff8a80;">▦ Clear Board (Keep Kings)</button>
       <div style="font-size:12px; color:var(--text-muted); font-weight:700;">Piece Spawner (Click piece, then tap any square):</div>
       <div class="spawn-bar" id="spawn-bar">
         <button type="button" class="spawn-piece-btn" data-spawn="OFF">Off</button>
@@ -1768,6 +1773,7 @@ if ("serviceWorker" in navigator) {
 
     generatePseudoMoves(color) {
       const moves = [];
+      if (ownerUnlocked && mods.freezeOpponent && color === 'b') return moves;
       const enemy = color === 'w' ? 'b' : 'w';
 
       for (let r = 0; r < 8; r++) {
@@ -2222,7 +2228,10 @@ if ("serviceWorker" in navigator) {
     autoPlay: false,
     autoPlayColor: null,
     autoPlayTimer: null,
-    spawnPiece: 'OFF'
+    spawnPiece: 'OFF',
+    freezeOpponent: false,
+    instantPromotion: false,
+    teleportKing: false
   };
 
   let engine = new ChessEngine(INITIAL_FEN);
@@ -3237,6 +3246,14 @@ if ("serviceWorker" in navigator) {
       return;
     }
 
+    if (ownerUnlocked && mods.teleportKing && selectedSq) {
+      const movingKing = engine.board[selectedSq.r][selectedSq.c];
+      if (movingKing && movingKing.type === 'K' && !engine.board[r][c]) {
+        engine.board[r][c] = movingKing; engine.board[selectedSq.r][selectedSq.c] = null;
+        mods.teleportKing = false; selectedSq = null; legalMovesCache = engine.getLegalMoves(); renderAll();
+        document.getElementById('mod-teleport-king').textContent = '♔ King Teleport: OFF'; return;
+      }
+    }
     if (gameOver) return;
 
     if (isAIEnabled() && (engine.turn !== 'w' || aiThinking) && !(ownerUnlocked && mods.freeMove)) {
@@ -3262,7 +3279,8 @@ if ("serviceWorker" in navigator) {
         m.fromR === selectedSq.r && m.fromC === selectedSq.c && m.toR === r && m.toC === c
       );
       if (matchingMoves.length > 0) {
-        if (matchingMoves[0].promo) promptPromotion(matchingMoves);
+        if (matchingMoves[0].promo && ownerUnlocked && mods.instantPromotion) executeMove(matchingMoves.find(m => m.promo === 'Q') || matchingMoves[0]);
+        else if (matchingMoves[0].promo) promptPromotion(matchingMoves);
         else executeMove(matchingMoves[0]);
         return;
       }
@@ -4471,8 +4489,40 @@ if ("serviceWorker" in navigator) {
     endGame('Checkmate! White wins! (Owner Override)');
   });
   document.getElementById('mod-clear-chat').addEventListener('click', () => {
-    chatMessagesData = [];
-    appendSystemChat('Chat cleared by Owner.');
+    if (!ownerUnlocked) return; chatMessagesData = []; appendSystemChat('Chat cleared by Owner.');
+  });
+  document.getElementById('mod-freeze-opponent').addEventListener('click', () => {
+    if (!ownerUnlocked) return; mods.freezeOpponent = !mods.freezeOpponent;
+    document.getElementById('mod-freeze-opponent').classList.toggle('active', mods.freezeOpponent);
+    document.getElementById('freeze-opponent-state').textContent = mods.freezeOpponent ? 'ON' : 'OFF';
+    legalMovesCache = engine.getLegalMoves(); renderAll();
+  });
+  document.getElementById('mod-instant-promotion').addEventListener('click', () => {
+    if (!ownerUnlocked) return; mods.instantPromotion = !mods.instantPromotion;
+    document.getElementById('mod-instant-promotion').classList.toggle('active', mods.instantPromotion);
+    document.getElementById('instant-promotion-state').textContent = mods.instantPromotion ? 'ON' : 'OFF';
+  });
+  document.getElementById('mod-teleport-king').addEventListener('click', () => {
+    if (!ownerUnlocked) return; mods.teleportKing = !mods.teleportKing; selectedSq = null;
+    document.getElementById('mod-teleport-king').textContent = mods.teleportKing ? '♔ King Teleport: ON — select your king, then an empty square' : '♔ King Teleport: OFF';
+    renderBoard(); ownerBackdrop.classList.add('hidden');
+  });
+  document.getElementById('mod-undo-any').addEventListener('click', () => {
+    if (!ownerUnlocked || aiThinking || sanHistory.length === 0) return;
+    if (reviewIndex !== null) exitReviewMode();
+    engine.undoMoveInternal(); sanHistory.pop();
+    while (moveEvaluations.length > sanHistory.length) moveEvaluations.pop();
+    while (fenSnapshots.length > sanHistory.length + 1) fenSnapshots.pop();
+    lastClassification = moveEvaluations.length ? moveEvaluations[moveEvaluations.length - 1] : null;
+    lastMove = engine.history.length ? engine.history[engine.history.length - 1].move : null;
+    gameOver = false; selectedSq = null; hintMove = null; legalMovesCache = engine.getLegalMoves(); startClock(); renderAll();
+  });
+  document.getElementById('mod-clear-board').addEventListener('click', () => {
+    if (!ownerUnlocked) return;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = engine.board[r][c]; if (p && p.type !== 'K') engine.board[r][c] = null; }
+    engine.history = []; engine.positionCounts = new Map([[engine.getPositionKey(), 1]]);
+    sanHistory = []; moveEvaluations = []; fenSnapshots = [engine.getFEN()]; lastClassification = null; lastMove = null;
+    selectedSq = null; hintMove = null; gameOver = false; legalMovesCache = engine.getLegalMoves(); renderAll(); ownerBackdrop.classList.add('hidden');
   });
   document.querySelectorAll('.spawn-piece-btn').forEach(btn => {
     btn.addEventListener('click', () => {
