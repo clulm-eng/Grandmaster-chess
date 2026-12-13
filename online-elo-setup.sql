@@ -92,6 +92,9 @@ begin
   if v_white_id is null or v_black_id is null then
     raise exception 'Both players must sign in to secure chess accounts for rated online play.';
   end if;
+  if v_room.white_player <> v_white_id::text or v_room.black_player <> v_black_id::text then
+    raise exception 'This room is not linked to both verified player accounts. Create a new online match.';
+  end if;
   if auth.uid() not in (v_white_id, v_black_id) then
     raise exception 'Only a player in this room can submit its result.';
   end if;
