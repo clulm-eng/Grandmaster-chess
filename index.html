@@ -5066,7 +5066,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     ELO_BADGES.forEach(b => card(tagsEl,b.tag,'Reach '+b.minElo+' peak Elo',b.icon,peak>=b.minElo,b.color));
     const granted = (myProfile.grantedTags || []).filter(t=>t && t.tag);
     const known = new Set(['PLAYER',...ELO_BADGES.map(b=>b.tag)]);
-    granted.forEach(t => { if (!known.has(String(t.tag).toUpperCase())) card(tagsEl,t.tag,'Granted by the Owner','🏅',true,t.color||'#ffd700'); });
+    granted.forEach(t => { if (!known.has(String(t.tag).toUpperCase())) card(tagsEl,t.tag,String(t.tag).toUpperCase()==='PWTO'?'Play with the owner':'Granted by the Owner','🏅',true,t.color||'#ffd700'); });
 
     themesEl.replaceChildren(heading('🎨 BOARD THEMES'));
     grid(themesEl);
