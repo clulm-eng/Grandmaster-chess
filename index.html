@@ -1748,9 +1748,13 @@ if ("serviceWorker" in navigator) {
           <div style="height:1px;background:var(--border);margin:4px 0;"></div>
           <input id="gm-tag-username" type="text" maxlength="18" placeholder="Player's exact chess username" style="width:100%;padding:10px;">
           <select id="gm-tag-choice" style="width:100%;padding:10px;">
-            <option value="Founder">Founder</option><option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option><option value="GALAXY PIECES">Galaxy Pieces</option>
+            <option value="Beta Tester">Beta Tester</option><option value="Admin">Admin</option><option value="GALAXY PIECES">Galaxy Pieces</option>
             <option value="VIP">VIP / Gold Pieces</option><option value="Dev">Dev</option><option value="Mod">Mod</option>
             <option value="World Champ">World Champ</option><option value="Grandmaster">Grandmaster</option><option value="Stalemate">Stalemate</option>
+            <option value="PWTO">PWTO</option>
+            <option value="BRONZE">Bronze</option><option value="TACTICIAN">Tactician</option><option value="STRATEGIST">Strategist</option>
+            <option value="EXPERT">Expert</option><option value="MASTER">Master</option><option value="CANDIDATE MASTER">Candidate Master</option>
+            <option value="INTERNATIONAL MASTER">International Master</option><option value="ELITE">Elite</option><option value="LEGEND">Legend</option>
           </select>
           <div style="display:flex;gap:8px;">
             <button type="button" id="gm-grant-tag" style="flex:1;">Grant tag</button>
@@ -5063,7 +5067,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     tagsEl.replaceChildren(heading('🏅 TAGS & BADGES'));
     grid(tagsEl);
     card(tagsEl,'PLAYER','Default player tag','♟',true,'#38bdf8');
-    ELO_BADGES.forEach(b => card(tagsEl,b.tag,'Reach '+b.minElo+' peak Elo',b.icon,peak>=b.minElo,b.color));
+    ELO_BADGES.forEach(b => card(tagsEl,b.tag,gmOwnerVerified?'Owner unlocked':'Reach '+b.minElo+' peak Elo',b.icon,gmOwnerVerified || peak>=b.minElo,b.color));
     const granted = (myProfile.grantedTags || []).filter(t=>t && t.tag);
     const known = new Set(['PLAYER',...ELO_BADGES.map(b=>b.tag)]);
     granted.forEach(t => { if (!known.has(String(t.tag).toUpperCase())) card(tagsEl,t.tag,String(t.tag).toUpperCase()==='PWTO'?'Play with the owner':'Granted by the Owner','🏅',true,t.color||'#ffd700'); });
@@ -5082,7 +5086,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     renderPieceShop();
     unlockedSpecialTagsEl.innerHTML = '';
     const peakElo = Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0);
-    const earned = ELO_BADGES.filter(b => peakElo >= b.minElo);
+    const earned = gmOwnerVerified ? ELO_BADGES : ELO_BADGES.filter(b => peakElo >= b.minElo);
     const ownerGranted = (myProfile.grantedTags || [])
       .filter(gt => gt && gt.tag && !ELO_BADGES.some(b => b.tag === gt.tag))
       .map(gt => ({ tag: gt.tag, color: gt.color || '#ffd700', icon: '🏅', minElo: 0 }));
@@ -5170,7 +5174,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const selectedTag = (profileTagInput.value || 'PLAYER').trim().toUpperCase();
       const selectedBadge = selectedTag === 'PLAYER'
         ? { tag: 'PLAYER', color: '#38bdf8' }
-        : (ELO_BADGES.find(b => b.tag === selectedTag && Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo)
+        : (ELO_BADGES.find(b => b.tag === selectedTag && (gmOwnerVerified || Math.max(playerElo || 0, (eloStats && eloStats.peak) || 0) >= b.minElo))
           || (myProfile.grantedTags || []).find(t => (t.tag || '').toUpperCase() === selectedTag));
       myProfile.username = cleanUsername;
       if (activeAccountUsername) {
@@ -5520,6 +5524,16 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (error || data !== true) throw new Error('This Supabase account is not authorized as the owner.');
     gmOwnerVerified = true;
     updateOwnerButtonVisibility();
+    // Owner automatically has every badge except the reserved Founder/Owner badge.
+    if (!Array.isArray(myProfile.grantedTags)) myProfile.grantedTags = [];
+    [...ELO_BADGES.map(b => ({tag:b.tag,color:b.color,minElo:b.minElo})),
+      ...['Beta Tester','Admin','GALAXY PIECES','VIP','Dev','Mod','World Champ','Grandmaster','Stalemate','PWTO'].map(tag => ({tag,color:'#ffd700'}))
+    ].forEach(b => {
+      if (!myProfile.grantedTags.some(t => String(t.tag || '').toUpperCase() === b.tag.toUpperCase())) myProfile.grantedTags.push(b);
+    });
+    renderUnlockedSpecialTags();
+    renderGameIndex();
+    savePlayerProfile();
     // Persist the Founder badge against the owner's chess username so it follows the account across devices.
     const founderGrant = await client.rpc('grant_player_tag', {
       p_username: 'Melon',
@@ -5694,6 +5708,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!username) { tagStatus.textContent = 'Enter the player username first.'; return; }
     try {
       const client = await verifyGrandmasterOwner();
+      if (tag.trim().toUpperCase() === 'FOUNDER') throw new Error('The Founder/Owner badge is reserved for the Owner and cannot be given away.');
       const rpcName = remove ? 'remove_player_tag' : 'grant_player_tag';
       const { error } = await client.rpc(rpcName, { p_username: username, p_tag: tag });
       if (error) throw error;
