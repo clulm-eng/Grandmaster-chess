@@ -5629,8 +5629,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           .eq('room_type', 'quick')
           .eq('status', 'waiting')
           .is('black_player', null)
-          .neq('white_player', MY_PLAYER_UID)
-          .lt('white_player', MY_PLAYER_UID)
+          .neq('white_player', onlineAuthUid || MY_PLAYER_UID)
+          .lt('white_player', onlineAuthUid || MY_PLAYER_UID)
           .order('created_at', { ascending: true })
           .limit(1);
         if (error) throw error;
