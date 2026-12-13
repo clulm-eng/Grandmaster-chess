@@ -1241,13 +1241,10 @@ if ("serviceWorker" in navigator) {
       <button type="button" id="close-admin-btn" style="padding:4px 10px;min-height:32px;">&#10005;</button>
     </div>
     <div id="admin-login-panel" style="display:flex;flex-direction:column;gap:9px;">
-      <input id="gm-admin-login-email" type="email" autocomplete="username" placeholder="Your email" style="width:100%;padding:10px;">
-      <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Your password" style="width:100%;padding:10px;">
-      <div style="display:flex;gap:8px;">
-        <button type="button" id="gm-admin-signin" style="flex:1;border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
-        <button type="button" id="gm-admin-signup" style="flex:1;">Create Account</button>
-      </div>
-      <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Use your own email and password. The Owner must approve your account before Admin tools unlock.</div>
+      <input id="gm-admin-login-email" type="email" autocomplete="username" value="Kddyer@flcs.k12.in.us" readonly style="width:100%;padding:10px;">
+      <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Admin password" style="width:100%;padding:10px;">
+      <button type="button" id="gm-admin-signin" style="border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
+      <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the designated Admin account. Only the Owner can grant or remove Admin access.</div>
     </div>
     <div id="admin-tools-panel" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
       <div style="font-size:12px;color:#7dd3fc;font-weight:700;">RESTRICTED ADMIN TOOLS</div>
@@ -4474,11 +4471,13 @@ if ("serviceWorker" in navigator) {
     } finally { ownerLoginBtn.disabled = false; }
   });
   const adminAuthStatus = document.getElementById('gm-admin-auth-status');
+  const GRANDMASTER_ADMIN_EMAIL = 'Kddyer@flcs.k12.in.us';
   async function verifyGrandmasterAdmin() {
     const client = window.gmSupabase;
     if (!client) throw new Error('Secure connection is still loading.');
     const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData.user) throw new Error('Sign in with your own email and password.');
+    if (userError || !userData.user) throw new Error('Sign in with the designated Admin email.');
+    if ((userData.user.email || '').toLowerCase() !== GRANDMASTER_ADMIN_EMAIL.toLowerCase()) throw new Error('This is not the designated Admin account.');
     const { data, error } = await client.rpc('is_grandmaster_admin');
     if (error || data !== true) throw new Error('This account has not been approved by the Owner yet.');
     gmAdminVerified = true;
@@ -4486,21 +4485,15 @@ if ("serviceWorker" in navigator) {
     if (adminAuthStatus) adminAuthStatus.textContent = 'Admin access verified.';
     return client;
   }
-  async function adminSignIn(createAccount) {
+  async function adminSignIn() {
     const client = window.gmSupabase;
-    const email = document.getElementById('gm-admin-login-email').value.trim();
+    const email = GRANDMASTER_ADMIN_EMAIL;
     const password = document.getElementById('gm-admin-login-password').value;
     if (!client) { adminAuthStatus.textContent = 'Secure connection is loading.'; return; }
-    if (!email || !password) { adminAuthStatus.textContent = 'Enter your email and password.'; return; }
+    if (!password) { adminAuthStatus.textContent = 'Enter the Admin password.'; return; }
     try {
-      const result = createAccount
-        ? await client.auth.signUp({ email, password })
-        : await client.auth.signInWithPassword({ email, password });
+      const result = await client.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
-      if (createAccount && !result.data.session) {
-        adminAuthStatus.textContent = 'Account created. Check your email to confirm it, then ask the Owner to grant Admin access.';
-        return;
-      }
       await verifyGrandmasterAdmin();
       document.getElementById('gm-admin-login-password').value = '';
     } catch (e) {
@@ -4509,8 +4502,7 @@ if ("serviceWorker" in navigator) {
       adminAuthStatus.textContent = e.message || 'Admin sign-in failed.';
     }
   }
-  document.getElementById('gm-admin-signin').addEventListener('click', () => adminSignIn(false));
-  document.getElementById('gm-admin-signup').addEventListener('click', () => adminSignIn(true));
+  document.getElementById('gm-admin-signin').addEventListener('click', () => adminSignIn());
   document.getElementById('gm-admin-logout').addEventListener('click', async () => {
     if (window.gmSupabase) await window.gmSupabase.auth.signOut();
     gmAdminVerified = false;
