@@ -1139,6 +1139,7 @@ if ("serviceWorker" in navigator) {
       <div id="auth-feedback" style="font-size:12px; color:#ffd700; min-height:18px; font-weight:600;"></div>
 
       <button type="button" class="primary" id="auth-submit-btn" style="background:#8ce02c; border-color:#8ce02c; color:#111; font-size:15px;">Sign In &amp; Load Progress</button>
+      <button type="button" id="player-password-help" style="font-size:12px;">Player password help (email-linked accounts)</button>
 
       <div id="saved-accounts-section" class="hidden" style="background:#1b1a17; border:1px solid #383531; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;">
         <span style="font-size:11px; color:var(--text-muted); font-weight:700;">SAVED ACCOUNTS ON THIS DEVICE (1-TAP SIGN IN):</span>
@@ -1253,6 +1254,7 @@ if ("serviceWorker" in navigator) {
       <input id="gm-admin-login-email" type="email" autocomplete="username" placeholder="Admin email" style="width:100%;padding:10px;">
       <input id="gm-admin-login-password" type="password" autocomplete="current-password" placeholder="Admin password" style="width:100%;padding:10px;">
       <button type="button" id="gm-admin-signin" style="border-color:#38bdf8;color:#7dd3fc;">Sign In</button>
+      <button type="button" class="gm-open-password-reset" data-email-input="gm-admin-login-email" style="font-size:12px;">Forgot Admin password?</button>
       <div id="gm-admin-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the designated Admin account. Only the Owner can grant or remove Admin access.</div>
     </div>
     <div id="admin-tools-panel" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
@@ -1277,6 +1279,7 @@ if ("serviceWorker" in navigator) {
         <input id="gm-owner-email" type="email" autocomplete="username" placeholder="Owner email" style="width:100%;padding:10px;">
         <input id="gm-owner-password" type="password" autocomplete="current-password" placeholder="Owner password" style="width:100%;padding:10px;">
         <button type="button" id="gm-owner-login">Sign in to secure owner tools</button>
+        <button type="button" class="gm-open-password-reset" data-email-input="gm-owner-email" style="font-size:12px;">Forgot Owner password?</button>
         <div id="gm-owner-auth-status" style="font-size:12px;color:var(--text-muted);">Sign in with the Supabase owner account created for this project.</div>
       </div>
       <div id="owner-tools-panel" class="hidden">
@@ -5289,6 +5292,74 @@ const supabaseClient = window.supabase.createClient(
 window.gmSupabase = supabaseClient;
 
 console.log("Grandmaster Chess multiplayer connection loaded!");
+</script>
+
+
+<!-- Shared password recovery for email-based Supabase accounts. -->
+<div class="modal-backdrop hidden" id="gm-password-reset-backdrop" style="z-index:120;">
+  <div class="owner-modal" style="border-color:#8ce02c;max-width:430px;">
+    <div class="owner-modal-header"><h2 style="color:#8ce02c;">Reset Password</h2><button type="button" id="gm-password-reset-close">✕</button></div>
+    <div id="gm-reset-request-panel" style="display:flex;flex-direction:column;gap:10px;">
+      <p style="font-size:13px;color:var(--text-muted);">Enter the email address on your account. We'll send a secure reset link.</p>
+      <input id="gm-reset-email" type="email" autocomplete="email" placeholder="Account email" style="width:100%;padding:11px;">
+      <button type="button" class="primary" id="gm-send-reset-email">Send reset link</button>
+    </div>
+    <div id="gm-reset-update-panel" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <p style="font-size:13px;color:var(--text-muted);">Choose a new password for your account.</p>
+      <input id="gm-reset-new-password" type="password" autocomplete="new-password" placeholder="New password (at least 8 characters)" style="width:100%;padding:11px;">
+      <input id="gm-reset-confirm-password" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;padding:11px;">
+      <button type="button" class="primary" id="gm-save-new-password">Save new password</button>
+    </div>
+    <div id="gm-password-reset-status" aria-live="polite" style="font-size:12px;color:#ffd700;min-height:20px;">Use the email linked to your account.</div>
+  </div>
+</div>
+<script>
+(function setupGrandmasterPasswordRecovery() {
+  const client = window.gmSupabase;
+  if (!client) return;
+  const backdrop = document.getElementById('gm-password-reset-backdrop');
+  const requestPanel = document.getElementById('gm-reset-request-panel');
+  const updatePanel = document.getElementById('gm-reset-update-panel');
+  const status = document.getElementById('gm-password-reset-status');
+  const emailInput = document.getElementById('gm-reset-email');
+  const siteRedirect = 'https://clulm-eng.github.io/Grandmaster-chess/?password-reset=1';
+  function openReset(email, updating) {
+    backdrop.classList.remove('hidden');
+    requestPanel.classList.toggle('hidden', !!updating);
+    updatePanel.classList.toggle('hidden', !updating);
+    if (email) emailInput.value = email;
+    status.textContent = updating ? 'Enter and confirm your new password.' : 'Enter the email linked to your account.';
+  }
+  document.querySelectorAll('.gm-open-password-reset').forEach(btn => btn.addEventListener('click', () => {
+    const source = document.getElementById(btn.dataset.emailInput);
+    openReset(source ? source.value.trim() : '', false);
+  }));
+  const playerHelp = document.getElementById('player-password-help');
+  if (playerHelp) playerHelp.addEventListener('click', () => openReset('', false));
+  document.getElementById('gm-password-reset-close').addEventListener('click', () => backdrop.classList.add('hidden'));
+  document.getElementById('gm-send-reset-email').addEventListener('click', async () => {
+    const email = emailInput.value.trim();
+    if (!email) { status.textContent = 'Enter your account email first.'; return; }
+    status.textContent = 'Sending secure reset link...';
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: siteRedirect });
+    status.textContent = error ? ('Could not send reset email: ' + error.message) : 'If an account exists for that email, a reset link has been sent. Check your inbox and spam folder.';
+  });
+  document.getElementById('gm-save-new-password').addEventListener('click', async () => {
+    const password = document.getElementById('gm-reset-new-password').value;
+    const confirm = document.getElementById('gm-reset-confirm-password').value;
+    if (password.length < 8) { status.textContent = 'Use at least 8 characters for your new password.'; return; }
+    if (password !== confirm) { status.textContent = 'The passwords do not match.'; return; }
+    status.textContent = 'Updating password...';
+    const { error } = await client.auth.updateUser({ password });
+    if (error) { status.textContent = 'Password update failed: ' + error.message; return; }
+    document.getElementById('gm-reset-new-password').value = '';
+    document.getElementById('gm-reset-confirm-password').value = '';
+    status.textContent = 'Password updated. You can now sign in with your new password.';
+    setTimeout(() => backdrop.classList.add('hidden'), 1800);
+  });
+  client.auth.onAuthStateChange(event => { if (event === 'PASSWORD_RECOVERY') openReset('', true); });
+  if (window.location.search.includes('password-reset=1')) openReset('', true);
+})();
 </script>
 
 </body>
