@@ -4476,8 +4476,8 @@ if ("serviceWorker" in navigator) {
     const client = window.gmSupabase;
     if (!client) throw new Error('Secure connection is still loading.');
     const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData.user) throw new Error('Sign in with the designated Admin email.');
-    if ((userData.user.email || '').toLowerCase() !== GRANDMASTER_ADMIN_EMAIL.toLowerCase()) throw new Error('This is not the designated Admin account.');
+    if (userError || !userData.user) throw new Error('Sign in with the Admin account.');
+    // Authorization is based on the authenticated Supabase UID, just like Owner access.
     const { data, error } = await client.rpc('is_grandmaster_admin');
     if (error || data !== true) throw new Error('This account has not been approved by the Owner yet.');
     gmAdminVerified = true;
