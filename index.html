@@ -964,6 +964,133 @@ button:active { transform: scale(.965); box-shadow: 0 0 12px rgba(255,215,0,.28)
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* GRANDMASTER CHESS — CLEAN, CONSISTENT INTERFACE */
+:root {
+  --bg-dark: #10141d;
+  --panel-bg: #191f2b;
+  --panel-border: rgba(170,185,210,.14);
+  --accent: #79b84a;
+  --accent-hover: #8acb59;
+  --text-main: #f4f6fa;
+  --text-muted: #9ba7b8;
+}
+html, body {
+  background: radial-gradient(ellipse at 50% -15%, #253247 0%, #121925 48%, #0d1119 100%);
+  color: var(--text-main);
+}
+body { padding: max(10px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+.app-container {
+  border: 1px solid rgba(180,195,220,.12);
+  border-radius: 22px;
+  box-shadow: 0 22px 70px rgba(0,0,0,.34);
+  background: rgba(18,24,35,.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 14px;
+  gap: 14px;
+}
+.sidebar, .leaderboard-sidebar, .owner-modal, .review-modal,
+.acc-card, .modal-backdrop > div:not(.promo-box) {
+  border-color: var(--panel-border);
+}
+.sidebar, .leaderboard-sidebar {
+  background: rgba(25,31,43,.96);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.18);
+}
+.header-title { letter-spacing: .035em; }
+.player-bar {
+  border: 1px solid rgba(190,205,225,.12);
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(42,52,69,.96), rgba(27,34,47,.96));
+  padding: 9px 12px;
+}
+.player-name { font-weight: 650; letter-spacing: .01em; }
+.elo-pill, .class-pill, .badge {
+  border-radius: 999px;
+  border: 1px solid rgba(190,205,225,.13);
+}
+.sidebar-tabs {
+  gap: 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: rgba(8,12,19,.48);
+}
+.sidebar-tab-btn {
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: #aeb9c9;
+  font-weight: 650;
+}
+.sidebar-tab-btn.active {
+  background: #2b394d;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(190,210,240,.12);
+}
+button:not(.square):not(.promo-choice):not(.piece):not(.coord-rank):not(.coord-file) {
+  border-radius: 10px;
+  font-weight: 650;
+  letter-spacing: .01em;
+}
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgba(138,203,89,.9);
+  outline-offset: 2px;
+}
+.text-input, input, select, textarea, .chat-input {
+  border: 1px solid rgba(170,185,210,.2);
+  border-radius: 10px;
+  background: #111824;
+  color: var(--text-main);
+  min-height: 40px;
+}
+.text-input:focus, input:focus, select:focus, textarea:focus, .chat-input:focus {
+  border-color: rgba(138,203,89,.75);
+  box-shadow: 0 0 0 3px rgba(121,184,74,.12);
+}
+.controls-grid { gap: 9px; }
+.controls-grid button, .qol-bar button { min-height: 40px; }
+.modal-backdrop { padding: 16px; backdrop-filter: blur(8px); }
+.owner-modal, .review-modal {
+  border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.48);
+}
+.owner-modal-header { border-bottom: 1px solid var(--panel-border); }
+.acc-cards { gap: 10px; }
+.acc-card { border-radius: 14px; background: rgba(35,44,59,.72); }
+#gm-live-player-count {
+  border: 1px solid rgba(170,185,210,.18);
+  border-radius: 999px;
+  background: rgba(18,25,37,.9);
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  backdrop-filter: blur(10px);
+}
+.live-dot { box-shadow: 0 0 10px rgba(90,220,130,.45); }
+#gm-friend-list, #gm-duel-invites, #gm-player-directory {
+  border-radius: 13px;
+}
+#gm-friend-list > *, #gm-duel-invites > *, #gm-player-directory > * {
+  border-radius: 10px;
+}
+.status-banner, .move-toast, .live-return-banner {
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+}
+@media (max-width: 600px) {
+  body { padding-left: 8px; padding-right: 8px; }
+  .app-container { padding: 9px; border-radius: 17px; gap: 10px; }
+  .sidebar, .leaderboard-sidebar { border-radius: 15px; }
+  .player-bar { padding: 7px 9px; }
+  .sidebar-tab-btn { padding: 8px 9px; font-size: .92em; }
+  .controls-grid { gap: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar, .leaderboard-sidebar, .acc-card, .player-bar {
+    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+  }
+  .acc-card:hover { border-color: rgba(138,203,89,.32); }
+}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
