@@ -2014,6 +2014,13 @@ if ("serviceWorker" in navigator) {
       <div style="font-size:12px;color:#7dd3fc;font-weight:700;">RESTRICTED ADMIN TOOLS</div>
       <button type="button" id="gm-admin-best-move" style="border-color:#38bdf8;color:#7dd3fc;">&#128161; Highlight Best Move</button>
       <div class="mod-toggle" id="gm-admin-freeze"><span>❄️ Freeze Opponent</span><span id="gm-admin-freeze-state">OFF</span></div>
+      <div style="font-size:11px;color:#7dd3fc;font-weight:800;margin-top:4px;">LIVE GAME MODIFIERS</div>
+      <div class="mod-toggle" id="gm-admin-godmode"><span>🛡 God Mode</span><span id="gm-admin-godmode-state">OFF</span></div>
+      <div class="mod-toggle" id="gm-admin-freemove"><span>♟ Sandbox Moves</span><span id="gm-admin-freemove-state">OFF</span></div>
+      <div class="mod-toggle" id="gm-admin-doubleturn"><span>⏩ Double Turn</span><span id="gm-admin-doubleturn-state">OFF</span></div>
+      <div class="mod-toggle" id="gm-admin-royalshield"><span>👑 Royal Shield</span><span id="gm-admin-royalshield-state">OFF</span></div>
+      <div class="mod-toggle" id="gm-admin-instantpromotion"><span>♛ Instant Promotion</span><span id="gm-admin-instantpromotion-state">OFF</span></div>
+      <div id="gm-admin-mod-status" aria-live="polite" style="font-size:11px;color:var(--text-muted);">Game modifiers apply to your current game and sync to both players in an online match.</div>
       <button type="button" id="gm-admin-logout">Sign Out</button>
     </div>
   </div>
@@ -6642,6 +6649,54 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     try { await window.gmSupabase.rpc('admin_log_activity', { p_action: 'Toggled Freeze Opponent', p_target: 'Live game', p_details: 'Freeze Opponent is now ' + (mods.freezeOpponent ? 'ON' : 'OFF') + '.' }); } catch (_) {}
   });
 
+  // Admin game modifiers reuse the existing, tested chess-engine rules and the
+  // Owner/Admin-authorized room-mod RPC. They never grant Owner account powers.
+  const adminGameModifiers = [
+    { key: 'godMode', id: 'gm-admin-godmode', state: 'gm-admin-godmode-state', label: 'God Mode' },
+    { key: 'freeMove', id: 'gm-admin-freemove', state: 'gm-admin-freemove-state', label: 'Sandbox Moves' },
+    { key: 'doubleTurn', id: 'gm-admin-doubleturn', state: 'gm-admin-doubleturn-state', label: 'Double Turn' },
+    { key: 'royalShield', id: 'gm-admin-royalshield', state: 'gm-admin-royalshield-state', label: 'Royal Shield' },
+    { key: 'instantPromotion', id: 'gm-admin-instantpromotion', state: 'gm-admin-instantpromotion-state', label: 'Instant Promotion' }
+  ];
+  adminGameModifiers.forEach(({ key, id, state, label }) => {
+    const button = document.getElementById(id);
+    const stateLabel = document.getElementById(state);
+    if (!button || !stateLabel) return;
+    button.addEventListener('click', async () => {
+      try { await verifyGrandmasterAdmin(); }
+      catch (e) { adminAuthStatus.textContent = e.message || 'Admin verification failed.'; return; }
+      mods[key] = !mods[key];
+      if (key === 'doubleTurn') mods.doubleTurnUsed = false;
+      button.classList.toggle('active', mods[key]);
+      stateLabel.textContent = mods[key] ? 'ON' : 'OFF';
+      const ownerButtonIds = {
+        godMode: ['mod-godmode', 'godmode-state'],
+        freeMove: ['mod-freemove', 'freemove-state'],
+        doubleTurn: ['mod-double-turn', 'doubleturn-state'],
+        royalShield: ['mod-royal-shield', 'shield-state'],
+        instantPromotion: ['mod-instant-promotion', 'instant-promotion-state']
+      };
+      const linked = ownerButtonIds[key];
+      const linkedButton = document.getElementById(linked[0]);
+      const linkedState = document.getElementById(linked[1]);
+      if (linkedButton) linkedButton.classList.toggle('active', mods[key]);
+      if (linkedState) linkedState.textContent = mods[key] ? 'ON' : 'OFF';
+      legalMovesCache = engine.getLegalMoves();
+      renderAll();
+      const status = document.getElementById('gm-admin-mod-status');
+      if (status) status.textContent = label + ' ' + (mods[key] ? 'enabled' : 'disabled') + '. Syncing game…';
+      await syncOwnerBoardAfterMod();
+      try {
+        await window.gmSupabase.rpc('admin_log_activity', {
+          p_action: 'Toggled ' + label,
+          p_target: 'Live game',
+          p_details: label + ' is now ' + (mods[key] ? 'ON' : 'OFF') + '.'
+        });
+      } catch (_) {}
+      if (status) status.textContent = label + ' ' + (mods[key] ? 'ON' : 'OFF') + (window.gmOnlineSide && window.gmOnlineSide() ? ' — synced to the online game.' : ' for this game.');
+    });
+  });
+
   async function changeRemotePlayerTag(remove) {
     const username = document.getElementById('gm-tag-username').value.trim().replace(/^@+/, '').slice(0,18);
     const tag = document.getElementById('gm-tag-choice').value;
@@ -7914,14 +7969,15 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <li><strong>Owner Command Center:</strong> adds five sections for player management, moderation, ELO management, statistics, and the Admin activity log.</li>
 <li><strong>Live player and game data:</strong> Owner can refresh recent player profiles and inspect active online matches.</li>
 <li><strong>Admin activity tracking:</strong> approved Admin actions and Owner moderation, ELO, tag, and Admin-access changes are recorded for Owner review.</li>
-<li><strong>Activity log:</strong> Admin activity and Owner management changes are recorded for Owner review.</li>
+<li><strong>Expanded Admin menu:</strong> adds God Mode, Sandbox Moves, Double Turn, Royal Shield, and Instant Promotion alongside Freeze Opponent and Best Move.</li>
+<li><strong>Live modifier sync:</strong> supported game modifiers sync to both players in online matches and are recorded in the Owner activity log.</li>
 </ul>
     <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-owner-menu-simplified-30';
+  const version = '2026-12-13-admin-game-modifiers-31';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
