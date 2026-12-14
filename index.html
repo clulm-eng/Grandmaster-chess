@@ -7596,6 +7596,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           showStatus('Waiting for a different opponent to join. Moves are locked until both colors are assigned.');
         }
         if (row.status === 'waiting') onlineRoomReady = false;
+        if (boardEl) boardEl.style.pointerEvents = onlineRoomReady ? '' : 'none';
       }
       const roomModsChanged = spectatorMode ? false : applyGrandmasterRoomMods(row.gm_mods);
       if (row.status === 'finished' && (!row.fen || row.fen === engine.getFEN()) && !gameOver) {
@@ -7784,6 +7785,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomReady = !!(room && room.room_type === 'bot') ||
         !!(room && room.status === 'playing' && whitePlayerId && blackPlayerId && whitePlayerId !== blackPlayerId);
+      if (boardEl) boardEl.style.pointerEvents = onlineRoomReady ? '' : 'none';
       lastAppliedRoomUpdatedAt = 0;
       onlineRoomCode = room.room_code;
       onlineSide = assignedSide;
@@ -7977,6 +7979,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       flipped = false;
       roomDisplay.textContent = '';
       setOnlineControls(false);
+      if (boardEl) boardEl.style.pointerEvents = '';
       modeSelect.value = 'pvp';
       initGame();
       showStatus('You left the online game. Start a new match whenever you are ready.');
@@ -8170,6 +8173,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+<li><strong>Quick Match team assignment:</strong> locks the board until a second, different player has claimed the opposite color; stale or incomplete room events cannot unlock moves.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
