@@ -4351,13 +4351,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     renderAll();
 
-    if (!gameOver && isAIEnabled() && engine.turn === 'b' && !window.gmBoardOnlineActive) {
+    if (!gameOver && isAIEnabled() && engine.turn === 'b' && (!window.gmBoardOnlineActive || window.gmBotLiveRoom)) {
       aiThinking = true;
       statusBanner.textContent = 'Engine is thinking...';
       setTimeout(() => {
         const aiMove = findBestMove(engine, getAIDepth());
         aiThinking = false;
-        if (aiMove && !gameOver && !window.gmBoardOnlineActive) {
+        if (aiMove && !gameOver && (!window.gmBoardOnlineActive || window.gmBotLiveRoom)) {
           executeMove(aiMove);
           tryExecuteQueuedPremove();
         }
@@ -7094,8 +7094,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     endGame(`${resigningSide} resigned — ${winnerSide} wins!`);
   });
 
-  newGameBtn.addEventListener('click', () => { if (window.gmSpectatorMode) return; initGame(); });
-  modeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; updateBotEloControl(); initGame(); });
+  newGameBtn.addEventListener('click', () => { if (window.gmSpectatorMode) return; initGame(); if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0); });
+  modeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; updateBotEloControl(); initGame(); if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0); else if (window.gmBotLiveRoom) leaveOnlineGame(); });
   timeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; initGame(); });
   flipBtn.addEventListener('click', () => { if (window.gmSpectatorMode) return; flipped = !flipped; renderAll(); });
 
@@ -7194,6 +7194,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let matchedRoomCode = null;
     let matchmakingBusy = false;
     let onlineEloSubmitStarted = false;
+    let onlineBotRoom = false;
 
     const panel = document.createElement('div');
     panel.className = 'gm-online-panel';
@@ -7367,7 +7368,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       rooms.forEach(room => {
         const card = document.createElement('div'); card.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin:6px 0;background:#101923;border:1px solid #344256;border-radius:9px;';
         const details = document.createElement('div'); details.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:3px;';
-        const players = document.createElement('strong'); players.textContent = (room.white_username || 'White') + ' vs ' + (room.black_username || 'Black'); players.style.cssText = 'font-size:12px;overflow-wrap:anywhere;';
+        const players = document.createElement('strong'); players.textContent = (room.white_username || 'White') + ' vs ' + (room.room_type === 'bot' ? (room.black_username || 'Grandmaster Bot') : (room.black_username || 'Black')); players.style.cssText = 'font-size:12px;overflow-wrap:anywhere;';
         const moves = document.createElement('span'); moves.textContent = (Array.isArray(room.san_history) ? room.san_history.length : 0) + ' moves · Live'; moves.style.cssText = 'font-size:10px;color:#aab7c8;';
         details.append(players,moves); const watch = document.createElement('button'); watch.type='button'; watch.textContent='Watch'; watch.style.cssText='flex:0 0 auto;padding:8px 11px;background:#16834a;color:white;border:0;border-radius:7px;font-weight:700;';
         watch.addEventListener('click',()=>enterSpectatorMode(room.room_code)); card.append(details,watch); liveGamesList.appendChild(card);
@@ -7388,7 +7389,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     async function isRoomCurrentlyLive(room) {
-      if (!room || room.status !== 'playing' || room.room_type !== 'quick' || !room.white_player || !room.black_player || String(room.white_player) === String(room.black_player)) return false;
+      if (!room || room.status !== 'playing') return false;
+      if (room.room_type === 'bot') { if (!room.white_player) return false; const freshPlayers = await getFreshOnlinePlayerIds([room]); return freshPlayers.has(String(room.white_player)); }
+      if (room.room_type !== 'quick' || !room.white_player || !room.black_player || String(room.white_player) === String(room.black_player)) return false;
       const freshPlayers = await getFreshOnlinePlayerIds([room]);
       return freshPlayers.has(String(room.white_player)) && freshPlayers.has(String(room.black_player));
     }
@@ -7401,11 +7404,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       const { data, error } = await onlineClient.from('chess_rooms')
         .select('room_code,white_player,black_player,white_username,black_username,san_history,updated_at,fen,room_type,status')
-        .eq('status','playing').eq('room_type','quick').order('updated_at',{ascending:false}).limit(50);
+        .eq('status','playing').in('room_type',['quick','bot']).order('updated_at',{ascending:false}).limit(50);
       if (error) { liveGamesList.textContent = 'Could not load live games: ' + error.message; return; }
       const rooms = data || [];
       const freshPlayers = await getFreshOnlinePlayerIds(rooms);
-      const liveRooms = rooms.filter(room => room.white_player && room.black_player && String(room.white_player) !== String(room.black_player) && freshPlayers.has(String(room.white_player)) && freshPlayers.has(String(room.black_player))).slice(0,25);
+      const liveRooms = rooms.filter(room => room.room_type === 'bot' ? !!room.white_player && freshPlayers.has(String(room.white_player)) : !!room.white_player && !!room.black_player && String(room.white_player) !== String(room.black_player) && freshPlayers.has(String(room.white_player)) && freshPlayers.has(String(room.black_player))).slice(0,25);
       renderLiveGames(liveRooms);
     }
 
@@ -7415,13 +7418,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { data: sessionData, error: sessionError } = await onlineClient.auth.getSession();
       if (sessionError || !sessionData || !sessionData.session) return showStatus('Sign in to watch live games.');
       showStatus('Opening live game...');
-      const { data: room, error } = await onlineClient.from('chess_rooms').select('*').eq('room_code',roomCode).eq('status','playing').eq('room_type','quick').maybeSingle();
-      if (error || !room || !(await isRoomCurrentlyLive(room))) return showStatus('That game is no longer live or one of its players is offline. Refresh the live games list.');
+      const { data: room, error } = await onlineClient.from('chess_rooms').select('*').eq('room_code',roomCode).eq('status','playing').in('room_type',['quick','bot']).maybeSingle();
+      if (error || !room || !(await isRoomCurrentlyLive(room))) return showStatus('That game is no longer live or its player is offline. Refresh the live games list.');
       stopMatchmaking(); stopLiveGamesRefresh(); spectatorMode=true; window.gmSpectatorMode=true; onlineEloSubmitStarted=false;
       onlineRoomCode=room.room_code; onlineSide=null; matchedRoomCode=null; opponentPieceStyle='classic'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); flipped=false; modeSelect.value='pvp'; initGame();
       if (room.fen) { engine.loadFEN(room.fen); legalMovesCache=engine.getLegalMoves(); fenSnapshots=[room.fen]; sanHistory=Array.isArray(room.san_history)?room.san_history.slice():[]; renderAll(); }
-      const whiteName=String(room.white_username||'White'), blackName=String(room.black_username||'Black');
+      const whiteName=String(room.white_username||'White'), blackName=String(room.room_type === 'bot' ? (room.black_username || 'Grandmaster Bot') : (room.black_username||'Black'));
       window.gmOnlinePlayerNames={top:blackName,bottom:whiteName,topTag:'BLACK',bottomTag:'WHITE',topColor:'#aeb9c9',bottomColor:'#f0d9b5'};
       if (typeof updatePlayerBars==='function') updatePlayerBars();
       roomDisplay.textContent='👁 Watching: '+whiteName+' vs '+blackName+' · '+room.room_code; liveGamesList.style.display='none'; watchGamesButton.textContent='👁 Watching Live Game';
@@ -7444,7 +7447,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       stopLiveGamesRefresh();
       if (spectatorPresenceTimer) clearInterval(spectatorPresenceTimer);
       spectatorPresenceTimer = null; if (roomChannel && onlineClient) { await onlineClient.removeChannel(roomChannel); roomChannel=null; }
-      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
+      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); window.gmOnlinePlayerNames=null; window.gmOnlineOpponentAvatarUrl=''; flipped=false; roomDisplay.textContent='';
       leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games'; liveGamesList.style.display='none'; setOnlineControls(false);
       boardEl.style.pointerEvents='';
@@ -7541,12 +7544,12 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         if (roomRefreshTimer) clearInterval(roomRefreshTimer);
         roomRefreshTimer = null;
         if (spectatorMode) {
-          const whiteName=String(row.white_username||'White'), blackName=String(row.black_username||'Black');
+          const whiteName=String(row.white_username||'White'), blackName=String(row.room_type === 'bot' ? (row.black_username || 'Grandmaster Bot') : (row.black_username||'Black'));
           window.gmOnlinePlayerNames={top:blackName,bottom:whiteName,topTag:'BLACK',bottomTag:'WHITE',topColor:'#aeb9c9',bottomColor:'#f0d9b5'};
           if (typeof updatePlayerBars==='function') updatePlayerBars();
           roomDisplay.textContent='👁 Watching: '+whiteName+' vs '+blackName+' · '+row.room_code;
           showStatus('Spectating live. '+(Array.isArray(row.san_history)?row.san_history.length:0)+' moves played.');
-        } else { await showMatchedOpponent(row); }
+        } else if (!onlineBotRoom) { await showMatchedOpponent(row); }
       } else if (row.status === 'finished') {
         showStatus('This online game has ended.');
       } else if (row.status === 'waiting') {
@@ -7646,6 +7649,27 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         });
     }
 
+    async function startBotLiveRoom() {
+      if (!onlineClient || !isAIEnabled()) return;
+      const authUid = await getOnlineAuthUid();
+      if (!authUid || !activeAccountUsername) { showStatus('Sign in to publish your bot game in Watch Live Games. You can still play locally.'); return; }
+      if (onlineRoomCode && onlineBotRoom) {
+        if (roomChannel) { await onlineClient.removeChannel(roomChannel); roomChannel = null; }
+        await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
+        onlineRoomCode=null; onlineSide=null; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
+      } else if (onlineRoomCode) return;
+      const code=makeRoomCode();
+      const {data:created,error}=await onlineClient.from('chess_rooms').insert({room_code:code,white_player:authUid,white_username:activeAccountUsername||myProfile.username||'Player',fen:engine.getFEN(),san_history:[],room_type:'bot',status:'waiting'}).select().maybeSingle();
+      if(error||!created) return showStatus('Could not publish bot game: '+(error&&error.message||'room creation failed.'));
+      const {data:started,error:startError}=await onlineClient.from('chess_rooms').update({status:'playing',black_username:'Grandmaster Bot',fen:engine.getFEN(),san_history:[]}).eq('room_code',code).select().maybeSingle();
+      if(startError||!started) return showStatus('Could not start live bot game: '+(startError&&startError.message||'unknown error'));
+      onlineBotRoom=true; window.gmBotLiveRoom=true; onlineRoomCode=code; onlineSide='w'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide='w';
+      window.gmOnlinePlayerNames={top:'Grandmaster Bot',bottom:String(myProfile.name||activeAccountUsername),topTag:'BOT',bottomTag:'YOU',topColor:'#a855f7',bottomColor:'#38bdf8'};
+      updatePlayerBars(); roomDisplay.textContent='🤖 Live Bot Game · '+code; setOnlineControls(true); subscribeToRoom();
+      showStatus('Bot match is live and can now be watched by other players.');
+    }
+    window.gmStartBotLiveRoom=startBotLiveRoom;
+
     async function attachToRoom(room, side, label) {
       stopMatchmaking(); spectatorMode=false; window.gmSpectatorMode=false; leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games';
       onlineEloSubmitStarted = false;
@@ -7669,6 +7693,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = room.room_code;
       onlineSide = assignedSide;
+      onlineBotRoom = false;
       opponentPieceStyle = 'classic';
       matchedRoomCode = null;
       window.gmBoardOnlineActive = true;
@@ -7839,6 +7864,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      onlineBotRoom = false;
+      window.gmBotLiveRoom = false;
       window.gmBoardOnlineActive = false;
       window.gmBoardOnlineSide = null;
       applyGrandmasterRoomMods(null);
@@ -7880,7 +7907,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     executeMove = function(move) {
       const movingPiece = engine.board[move.fromR] && engine.board[move.fromR][move.fromC];
       const ownerFreeMove = ownerUnlocked && mods.freeMove && movingPiece && movingPiece.color === onlineSide;
-      if (onlineRoomCode && !receivingRemoteMove && engine.turn !== onlineSide && !ownerFreeMove) {
+      if (onlineRoomCode && !onlineBotRoom && !receivingRemoteMove && engine.turn !== onlineSide && !ownerFreeMove) {
         showStatus('Wait for your opponent to move.');
         return;
       }
