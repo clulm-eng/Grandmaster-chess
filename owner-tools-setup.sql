@@ -13,10 +13,9 @@ alter table public.grandmaster_player_tags
   add column if not exists granted_by uuid references auth.users(id);
 alter table public.grandmaster_player_tags
   add column if not exists granted_at timestamptz not null default now();
-create unique index if not exists grandmaster_player_tags_username_tag_uidx
-  on public.grandmaster_player_tags(username, tag);
 alter table public.grandmaster_player_tags enable row level security;
 drop policy if exists "Public can read player tags" on public.grandmaster_player_tags;
+drop policy if exists "Tags are publicly readable" on public.grandmaster_player_tags;
 drop policy if exists "Player tags are publicly readable" on public.grandmaster_player_tags;
 create policy "Player tags are publicly readable"
   on public.grandmaster_player_tags for select to anon, authenticated using (true);
@@ -108,6 +107,7 @@ create table if not exists public.grandmaster_owner_activity_log (
 );
 alter table public.grandmaster_owner_activity_log enable row level security;
 revoke all on public.grandmaster_owner_activity_log from public, anon, authenticated;
+drop index if exists public.grandmaster_owner_activity_log_created_at_idx;
 create index if not exists grandmaster_owner_activity_log_created_idx
   on public.grandmaster_owner_activity_log(created_at desc);
 
