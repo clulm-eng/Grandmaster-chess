@@ -7379,10 +7379,15 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (!result) return;
       onlineEloSubmitStarted = true;
       try {
-        const { data, error } = await onlineClient.rpc('finish_grandmaster_online_game', {
-          p_room_code: onlineRoomCode, p_result: result
+        // Drain the last move write, then ask the server to replay and validate
+        // the complete legal move history before it applies any online Elo.
+        await roomSyncQueue.catch(() => {});
+        if (!onlineRoomCode || !onlineClient) throw new Error('The online room disconnected before the result could be verified.');
+        const { data, error } = await onlineClient.functions.invoke('finish-online-game', {
+          body: { room_code: onlineRoomCode }
         });
         if (error) throw error;
+        if (!data || data.verified !== true) throw new Error('The server did not verify this game result.');
         await refreshMyOnlineElo();
         const myDelta = onlineSide === 'w' ? Number(data.white_delta) : Number(data.black_delta);
         showStatus(data.already_applied
@@ -8158,7 +8163,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-online-bug-sweep-34';
+  const version = '2026-12-13-server-verified-online-results-35';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
