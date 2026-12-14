@@ -3313,16 +3313,14 @@ if ("serviceWorker" in navigator) {
       row.className = 'lb-row' + (isMe ? ' is-me' : '');
       const rankCls = idx === 0 ? 'top-1' : (idx === 1 ? 'top-2' : (idx === 2 ? 'top-3' : ''));
       const rankLabel = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
-      // The leaderboard badge represents the tag the signed-in player has equipped,
-      // not the highest-ranked tag they own. Other players still use the synced tag
-      // until their equipped-tag value is published to the public profile.
+      // Show the highest-priority tag the account owns (OWNER before VIP),
+      // not merely the cosmetic tag currently equipped on the player's pieces.
       const syncedPlayerTag = livePlayerTags.get(String(p.username || '').trim().toLowerCase());
       const equippedOwnTag = String(myProfile.tag || '').trim();
-      const playerTag = isMe
-        ? (equippedOwnTag && equippedOwnTag.toUpperCase() !== 'PLAYER' ? equippedOwnTag : '')
-        : syncedPlayerTag;
+      const playerTag = syncedPlayerTag ||
+        (isMe && equippedOwnTag && equippedOwnTag.toUpperCase() !== 'PLAYER' ? equippedOwnTag : '');
       const tagColors = {
-        'FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
+        'OWNER':'#ffd700','FOUNDER':'#ffd700','BETA TESTER':'#38bdf8','ADMIN':'#ef4444','VIP':'#22c55e',
         'DEV':'#ef4444','MOD':'#06b6d4','WORLD CHAMP':'#ec4899','GRANDMASTER':'#f59e0b','STALEMATE':'#a78bfa','PWTO':'#f97316'
       };
       const tagColor = tagColors[String(playerTag || '').toUpperCase()] || '#ffd700';
