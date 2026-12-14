@@ -9,6 +9,12 @@ create table if not exists public.grandmaster_player_tags (
   granted_at timestamptz not null default now(),
   primary key (username, tag)
 );
+alter table public.grandmaster_player_tags
+  add column if not exists granted_by uuid references auth.users(id);
+alter table public.grandmaster_player_tags
+  add column if not exists granted_at timestamptz not null default now();
+create unique index if not exists grandmaster_player_tags_username_tag_uidx
+  on public.grandmaster_player_tags(username, tag);
 alter table public.grandmaster_player_tags enable row level security;
 drop policy if exists "Public can read player tags" on public.grandmaster_player_tags;
 drop policy if exists "Player tags are publicly readable" on public.grandmaster_player_tags;
