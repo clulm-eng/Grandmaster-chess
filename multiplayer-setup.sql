@@ -34,7 +34,6 @@ alter table public.chess_rooms add column if not exists kicked_player_id uuid;
 alter table public.chess_rooms add column if not exists created_at timestamptz not null default now();
 alter table public.chess_rooms add column if not exists updated_at timestamptz not null default now();
 
-create unique index if not exists chess_rooms_room_code_unique on public.chess_rooms(room_code);
 create index if not exists chess_rooms_matchmaking_idx
   on public.chess_rooms(room_type, status, created_at desc)
   where black_player is null;
