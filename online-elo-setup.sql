@@ -91,6 +91,9 @@ begin
   if v_room.status not in ('playing', 'finished') then
     raise exception 'This game is not active or finished.';
   end if;
+  if v_room.result is not null and v_room.result is distinct from p_result then
+    raise exception 'This game was closed or assigned a different result and cannot be rated.';
+  end if;
   if v_room.room_type not in ('quick', 'private', 'friend') then
     raise exception 'This room type is not eligible for online Elo.';
   end if;
