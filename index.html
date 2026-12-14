@@ -7125,7 +7125,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
   newGameBtn.addEventListener('click', () => {
     if (window.gmSpectatorMode) return;
-    if (window.gmBoardOnlineActive) { statusBanner.textContent = 'Leave the current online game before starting a new one.'; return; }
+    if (window.gmBoardOnlineActive && !window.gmBotLiveRoom) { statusBanner.textContent = 'Leave the current player-vs-player game before starting a new one.'; return; }
     initGame();
     if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0);
   });
@@ -7364,7 +7364,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     async function submitOnlineEloResult(message) {
-      if (!onlineRoomCode || !onlineClient || onlineEloSubmitStarted) return;
+      // Bot games are published for spectators, but never affect player Elo.
+      if (!onlineRoomCode || !onlineClient || onlineEloSubmitStarted || onlineBotRoom) return;
       const lower = String(message || '').toLowerCase();
       let result = null;
       if (lower.includes('draw') || lower.includes('stalemate')) result = 'draw';
