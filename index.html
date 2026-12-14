@@ -8131,6 +8131,11 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
+<li><strong>Online move reliability:</strong> restores opponent last-move highlights, prevents out-of-order move writes, and drains pending sync before a game is closed.</li>
+<li><strong>Online game safeguards:</strong> prevents New Game, mode changes, and Undo from desynchronizing an active player-vs-player match.</li>
+<li><strong>Private room protection:</strong> limits room reads to participants and the Owner, routes private joins through the secure join RPC, and blocks users from claiming other players' rooms.</li>
+<li><strong>Bot match fixes:</strong> publishes signed-in bot games on initial load, keeps them out of rated Elo results, and syncs resignations and game endings for spectators.</li>
+<li><strong>Cleaner online UI:</strong> improves the online panel, touch targets, status display, and narrow-screen layout.</li>
 <li><strong>Owner Command Center:</strong> adds five sections for player management, moderation, ELO management, statistics, and the Admin activity log.</li>
 <li><strong>Live player and game data:</strong> Owner can refresh recent player profiles and inspect active online matches.</li>
 <li><strong>Admin activity tracking:</strong> approved Admin actions and Owner moderation, ELO, tag, and Admin-access changes are recorded for Owner review.</li>
@@ -8142,7 +8147,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-admin-best-move-highlight-fix-32';
+  const version = '2026-12-13-online-bug-sweep-33';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
