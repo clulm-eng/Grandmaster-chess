@@ -239,6 +239,50 @@ create trigger chess_rooms_touch_updated_at
 before update on public.chess_rooms
 for each row execute function public.set_chess_rooms_updated_at();
 
+create or replace function public.expire_stale_chess_rooms()
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $function$
+declare
+  v_closed integer;
+begin
+  update public.chess_rooms r
+     set status='finished',
+         result=case when r.elo_applied then r.result else coalesce(r.result,'Abandoned - offline') end,
+         updated_at=now()
+   where r.status in ('waiting','playing')
+     and (
+       (r.status='waiting' and not exists (
+          select 1 from public.grandmaster_public_profiles p
+           where p.user_id::text=r.white_player
+             and p.last_seen >= now()-interval '5 minutes'
+       ))
+       or (r.status='playing' and r.room_type='bot' and not exists (
+          select 1 from public.grandmaster_public_profiles p
+           where p.user_id::text=r.white_player
+             and p.last_seen >= now()-interval '5 minutes'
+       ))
+       or (r.status='playing' and r.room_type<>'bot'
+           and not exists (
+             select 1 from public.grandmaster_public_profiles p
+              where p.user_id::text=r.white_player
+                and p.last_seen >= now()-interval '5 minutes'
+           )
+           and not exists (
+             select 1 from public.grandmaster_public_profiles p
+              where p.user_id::text=r.black_player
+                and p.last_seen >= now()-interval '5 minutes'
+           ))
+       or r.elo_applied
+     );
+  get diagnostics v_closed = row_count;
+  return v_closed;
+end;
+$function$;
+revoke all on function public.expire_stale_chess_rooms() from public, anon, authenticated;
+
 create or replace function public.enforce_one_active_chess_room_per_player()
 returns trigger
 language plpgsql
@@ -256,6 +300,7 @@ begin
      and new.black_player is not distinct from old.black_player then
     return new;
   end if;
+  perform public.expire_stale_chess_rooms();
   for v_user in
     select distinct player_id
       from unnest(array[new.white_player,new.black_player]) as player_id
@@ -292,6 +337,7 @@ declare
   v_username text;
 begin
   if auth.uid() is null then raise exception 'Sign in before joining an online game.'; end if;
+  perform public.expire_stale_chess_rooms();
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
   if exists (select 1 from public.chess_rooms r where r.status in ('waiting','playing')
     and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)) then
@@ -354,6 +400,7 @@ declare
   v_username text;
 begin
   if auth.uid() is null then raise exception 'Sign in before playing online.'; end if;
+  perform public.expire_stale_chess_rooms();
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
   if exists (select 1 from public.chess_rooms r where r.status in ('waiting','playing')
     and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)) then
@@ -466,6 +513,7 @@ declare
   v_room public.chess_rooms%rowtype;
 begin
   if auth.uid() is null then raise exception 'Sign in before publishing a live bot game.'; end if;
+  perform public.expire_stale_chess_rooms();
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
   if exists (select 1 from public.chess_rooms r where r.room_code <> upper(btrim(p_room_code))
     and r.status in ('waiting','playing')
