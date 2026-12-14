@@ -1,6 +1,33 @@
 -- Grandmaster Chess: secure email-based Admin access
 -- Run this in Supabase SQL Editor after the website code is deployed.
 
+-- The Owner account is a separate, UID-bound authority record.
+create table if not exists public.grandmaster_owners (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  granted_at timestamptz not null default now()
+);
+alter table public.grandmaster_owners
+  add column if not exists granted_at timestamptz not null default now();
+alter table public.grandmaster_owners enable row level security;
+revoke all on public.grandmaster_owners from public, anon, authenticated;
+
+create or replace function public.is_grandmaster_owner()
+returns boolean
+language sql
+security definer
+set search_path = public, auth
+as $
+  select auth.uid() is not null
+     and exists (select 1 from public.grandmaster_owners o where o.user_id = auth.uid());
+$;
+revoke all on function public.is_grandmaster_owner() from public, anon;
+grant execute on function public.is_grandmaster_owner() to authenticated;
+
+-- Seed the existing designated Owner Auth UID.
+insert into public.grandmaster_owners(user_id)
+values ('3f4c0f3d-2633-421d-902d-896ea925041d'::uuid)
+on conflict (user_id) do nothing;
+
 create table if not exists public.grandmaster_admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   granted_by uuid not null references auth.users(id),
