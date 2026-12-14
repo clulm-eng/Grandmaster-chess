@@ -326,7 +326,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public, auth
-as $
+as $function$
 declare
   v_owner_color text;
   v_rows integer;
@@ -371,7 +371,7 @@ begin
   end if;
   return true;
 end;
-$;
+$function$;
 
 create or replace function public.grandmaster_start_bot_room(p_room_code text)
 returns jsonb
