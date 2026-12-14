@@ -7898,14 +7898,15 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const code = panel.querySelector('#gm-code').value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) return showStatus('Enter a valid 6-character room code.');
       showStatus('Joining room...');
-      const { data: room, error: findError } = await onlineClient.from('chess_rooms')
-        .select('*').eq('room_code', code).maybeSingle();
-      if (findError || !room) return showStatus('Room not found. Check the code.');
-      if (room.status !== 'waiting' || room.black_player) return showStatus('That room is already full or the game has started.');
+      // The secure join RPC checks the room code and atomically claims Black.
+      // Do not pre-read private rooms: RLS intentionally hides other players' rooms.
       const { data: joined, error: joinError } = await onlineClient.rpc('grandmaster_join_online_room', {
         p_room_code: code
       });
-      if (joinError || !joined) return showStatus(joinError ? (joinError.message || 'Could not join this game.') : 'Someone else joined first, or the room is no longer available.');
+      if (joinError || !joined) {
+        const message = joinError && joinError.message ? joinError.message : 'Someone else joined first, or the room is no longer available.';
+        return showStatus(message);
+      }
       await attachToRoom(joined, 'b', 'Private Room');
       showStatus('Connected! You are Black. The game is live.');
     }
