@@ -7762,6 +7762,71 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
     window.gmStartBotLiveRoom=startBotLiveRoom;
 
+    async function restoreActiveOnlineRoom() {
+      if (!onlineClient) return false;
+      const authUid = await getOnlineAuthUid();
+      if (!authUid) return false;
+      const { data: rooms, error } = await onlineClient.from('chess_rooms').select('*')
+        .in('status', ['waiting','playing'])
+        .or('white_player.eq.' + authUid + ',black_player.eq.' + authUid)
+        .order('updated_at', { ascending: false }).limit(5);
+      if (error) {
+        console.warn('Could not restore an active online room:', error.message || error);
+        return false;
+      }
+      const room = (rooms || []).find(r =>
+        String(r.white_player || '') === String(authUid) ||
+        String(r.black_player || '') === String(authUid));
+      if (!room) return false;
+
+      if (room.room_type === 'bot') {
+        stopMatchmaking();
+        onlineEloSubmitStarted = false;
+        onlineRoomCode = room.room_code;
+        onlineSide = 'w';
+        onlineBotRoom = true;
+        onlineRoomReady = true;
+        lockedModeValue = modeSelect.value;
+        lastAppliedRoomUpdatedAt = 0;
+        window.gmBotLiveRoom = true;
+        window.gmBoardOnlineActive = true;
+        window.gmBoardOnlineSide = 'w';
+        applyGrandmasterRoomMods(room.gm_mods);
+        if (room.fen) {
+          engine.loadFEN(room.fen);
+          legalMovesCache = engine.getLegalMoves();
+          fenSnapshots = Array.isArray(room.fen_history) && room.fen_history.length
+            ? room.fen_history.filter(f => typeof f === 'string') : [room.fen];
+          sanHistory = Array.isArray(room.san_history) ? room.san_history.slice() : [];
+          renderAll();
+        }
+        window.gmOnlinePlayerNames = {
+          top: 'Grandmaster Bot',
+          bottom: String(activeAccountUsername || myProfile.username || 'You'),
+          topTag: 'BOT', bottomTag: 'YOU',
+          topColor: '#a855f7', bottomColor: '#38bdf8'
+        };
+        updatePlayerBars();
+        roomDisplay.textContent = '🤖 Live Bot Game · ' + room.room_code;
+        setOnlineControls(true);
+        subscribeToRoom();
+        showStatus('Restored your live bot game. Choose Leave Online Game before starting Quick Match.');
+        return true;
+      }
+
+      const side = String(room.white_player || '') === String(authUid) ? 'w' : 'b';
+      const label = room.room_type === 'quick' ? 'Quick Match' :
+        room.room_type === 'friend' ? 'Friend Duel' : 'Private Room';
+      await attachToRoom(room, side, label);
+      if (room.room_type === 'quick' && room.status === 'waiting' && side === 'w') {
+        startQuickMatchSearch();
+      }
+      showStatus(room.status === 'waiting'
+        ? 'Restored your waiting room. You can leave it or keep searching.'
+        : 'Restored your active online game.');
+      return true;
+    }
+
     async function attachToRoom(room, side, label) {
       stopMatchmaking(); spectatorMode=false; window.gmSpectatorMode=false; leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games';
       onlineEloSubmitStarted = false;
@@ -8076,10 +8141,19 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           'https://kruhevnpstwjsjlwwpnx.supabase.co',
           'sb_publishable_PQNGvgltk4rci406-x1H0A_QbdkFyv7'
         );
-        showStatus('Connected. Choose Quick Match or create/join a private room.');
-        // If a signed-in player opens the site directly into bot mode, publish
-        // that initial match too; do not require them to press New Game first.
-        if (isAIEnabled()) setTimeout(() => startBotLiveRoom(), 600);
+        showStatus('Connected. Checking for an unfinished online game...');
+        // A refreshed page must reclaim its existing room. Otherwise its active
+        // membership blocks Quick Match while the old game is invisible to the player.
+        restoreActiveOnlineRoom().then(restored => {
+          if (!restored) {
+            showStatus('Connected. Choose Quick Match or create/join a private room.');
+            // Only publish a new live bot room when no earlier room was restored.
+            if (isAIEnabled()) setTimeout(() => startBotLiveRoom(), 600);
+          }
+        }).catch(err => {
+          console.warn('Online room recovery failed:', err);
+          showStatus('Could not restore your previous game. Refresh and try again.');
+        });
       }
     }, 300);
 
@@ -8196,6 +8270,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <li><strong>Matchmaking isolation:</strong> room-code joins are limited to private rooms; Quick Match and friend duels must use their own validated join paths.</li>
 <li><strong>One active game per player:</strong> database locks prevent multiple simultaneous matches, stale rooms close after five minutes when all players are offline, and abandoned games cannot receive Elo.</li>
 <li><strong>Username reservation security:</strong> signed-in names are tied to their Auth user ID; guest claims cannot impersonate account IDs or reserve verified account names.</li>
+<li><strong>Online room recovery:</strong> refreshing the site restores your active game, so a hidden old room cannot silently block Quick Match.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
@@ -8214,7 +8289,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-14-deep-audit-fixes-48';
+  const version = '2026-12-14-quick-match-recovery-49';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
