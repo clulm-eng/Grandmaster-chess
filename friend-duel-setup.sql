@@ -29,6 +29,7 @@ declare
   v_room public.chess_rooms%rowtype;
 begin
   if auth.uid() is null then raise exception 'Sign in to invite a friend to a duel.'; end if;
+  perform public.expire_stale_chess_rooms();
   if exists (select 1 from public.grandmaster_player_bans where user_id = auth.uid()) then
     raise exception 'This chess account is banned from online play.';
   end if;
@@ -138,6 +139,7 @@ declare
   v_room public.chess_rooms%rowtype;
 begin
   if auth.uid() is null then raise exception 'Sign in to accept a duel.'; end if;
+  perform public.expire_stale_chess_rooms();
   if exists (select 1 from public.grandmaster_player_bans where user_id = auth.uid()) then
     raise exception 'This chess account is banned from online play.';
   end if;
