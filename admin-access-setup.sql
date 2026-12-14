@@ -16,10 +16,10 @@ returns boolean
 language sql
 security definer
 set search_path = public, auth
-as $
+as $function$
   select auth.uid() is not null
      and exists (select 1 from public.grandmaster_owners o where o.user_id = auth.uid());
-$;
+$function$;
 revoke all on function public.is_grandmaster_owner() from public, anon;
 grant execute on function public.is_grandmaster_owner() to authenticated;
 
