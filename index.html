@@ -7583,6 +7583,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      const incomingUpdatedAt = row.updated_at ? Date.parse(row.updated_at) : 0;
+      if (incomingUpdatedAt && incomingUpdatedAt < lastAppliedRoomUpdatedAt) return;
+      if (incomingUpdatedAt) lastAppliedRoomUpdatedAt = incomingUpdatedAt;
       // A PvP room is playable only after two different authenticated players
       // have claimed opposite colors. Never treat a half-filled room as live.
       if (!spectatorMode && onlineRoomCode && !onlineBotRoom) {
@@ -7594,9 +7597,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         }
         if (row.status === 'waiting') onlineRoomReady = false;
       }
-      const incomingUpdatedAt = row.updated_at ? Date.parse(row.updated_at) : 0;
-      if (incomingUpdatedAt && incomingUpdatedAt < lastAppliedRoomUpdatedAt) return;
-      if (incomingUpdatedAt) lastAppliedRoomUpdatedAt = incomingUpdatedAt;
       const roomModsChanged = spectatorMode ? false : applyGrandmasterRoomMods(row.gm_mods);
       if (row.status === 'finished' && (!row.fen || row.fen === engine.getFEN()) && !gameOver) {
         gameOver = true; clearInterval(clockInterval);
