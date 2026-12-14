@@ -6286,7 +6286,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   }
   async function ownerRecordActivity(action, target, details) {
     try {
-      const client = await verifyGrandmasterOwner();
+      if (!gmOwnerVerified) await verifyGrandmasterOwner();
+      const client = window.gmSupabase;
       const { error } = await client.rpc('owner_log_activity', {
         p_action: action, p_target: target || '', p_details: details || ''
       });
@@ -6312,7 +6313,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     });
   }
   async function refreshOwnerPlayers() {
-    const client = await verifyGrandmasterOwner();
+    if (!gmOwnerVerified) await verifyGrandmasterOwner();
+      const client = window.gmSupabase;
     const list = document.getElementById('gm-owner-player-list');
     const count = document.getElementById('gm-owner-player-count');
     const { data, error } = await client.from('grandmaster_public_profiles')
@@ -6330,7 +6332,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     return rows;
   }
   async function refreshOwnerGames() {
-    const client = await verifyGrandmasterOwner();
+    if (!gmOwnerVerified) await verifyGrandmasterOwner();
+      const client = window.gmSupabase;
     const { data, error } = await client.from('chess_rooms')
       .select('room_code,white_username,black_username,status,updated_at,room_type')
       .in('status', ['waiting','playing']).order('updated_at', { ascending: false }).limit(50);
@@ -6364,7 +6367,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     return rows;
   }
   async function refreshOwnerStatistics() {
-    const client = await verifyGrandmasterOwner();
+    if (!gmOwnerVerified) await verifyGrandmasterOwner();
+      const client = window.gmSupabase;
     const [profiles, activeRooms, allRooms] = await Promise.all([
       client.from('grandmaster_public_profiles').select('user_id,elo,wins,losses,draws,last_seen'),
       client.from('chess_rooms').select('room_code,status').in('status', ['waiting','playing']),
@@ -6391,7 +6395,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
   }
   async function refreshOwnerActivityLog() {
-    const client = await verifyGrandmasterOwner();
+    if (!gmOwnerVerified) await verifyGrandmasterOwner();
+      const client = window.gmSupabase;
     const { data, error } = await client.rpc('owner_get_activity_log', { p_limit: 50 });
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
@@ -6420,6 +6425,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (!ownerDashboardRefreshTimer) ownerDashboardRefreshTimer = setInterval(() => {
       if (gmOwnerVerified && ownerBackdrop && !ownerBackdrop.classList.contains('hidden')) {
         refreshOwnerGames().catch(e => console.warn('Owner live monitor refresh failed:', e));
+        refreshOwnerActivityLog().catch(e => console.warn('Owner activity log refresh failed:', e));
       }
     }, 10000);
   }
@@ -6677,6 +6683,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (gameOver) return;
     hintMove = findBestMove(engine, 3);
     renderBoard();
+    try { await window.gmSupabase.rpc('admin_log_activity', { p_action: 'Highlighted best move', p_target: 'Live game', p_details: 'Admin used the best-move hint.' }); } catch (_) {}
     adminBackdrop.classList.add('hidden');
   });
   document.getElementById('gm-admin-freeze').addEventListener('click', async () => {
@@ -6688,6 +6695,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     document.getElementById('mod-freeze-opponent').classList.toggle('active', mods.freezeOpponent);
     document.getElementById('freeze-opponent-state').textContent = mods.freezeOpponent ? 'ON' : 'OFF';
     legalMovesCache = engine.getLegalMoves(); renderAll(); syncOwnerBoardAfterMod();
+    try { await window.gmSupabase.rpc('admin_log_activity', { p_action: 'Toggled Freeze Opponent', p_target: 'Live game', p_details: 'Freeze Opponent is now ' + (mods.freezeOpponent ? 'ON' : 'OFF') + '.' }); } catch (_) {}
   });
 
   async function changeRemotePlayerTag(remove) {
@@ -7959,20 +7967,18 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
-<li><strong>Live game filtering:</strong> only Quick Matches with both players recently online appear; spectator sessions stop when a player disconnects or the game ends.</li>
-<li><strong>Watch Live Games:</strong> browse public Quick Match games and follow both players' moves in real time on a read-only board.</li>
-<li><strong>Quick Match colors:</strong> players are assigned opposite sides so both players cannot receive the same color.</li>
-<li><strong>Online-only matchmaking:</strong> offline players cannot connect to or start an online match.</li>
-<li><strong>No bot takeover:</strong> bots never take over for disconnected or offline players in online matches.</li>
-<li><strong>Opponent move highlights:</strong> every opponent move highlights its starting and destination squares during the live game.</li>
-<li><strong>Live match synchronization:</strong> room state refreshes after connections and uses a fallback poll so both players see when a match is ready.</li>
+<li><strong>Owner Command Center:</strong> adds seven sections for player management, game controls, moderation, ELO management, statistics, live monitoring, and the Admin activity log.</li>
+<li><strong>Live player and game data:</strong> Owner can refresh recent player profiles and inspect active online matches.</li>
+<li><strong>Owner game controls:</strong> Owner can securely end an active game; the action is recorded in the activity log.</li>
+<li><strong>Admin activity tracking:</strong> approved Admin actions and Owner moderation, ELO, tag, and Admin-access changes are recorded for Owner review.</li>
+<li><strong>Automatic live refresh:</strong> active matches and activity records refresh while the Owner panel is open.</li>
 </ul>
     <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-latest-update-only-28';
+  const version = '2026-12-13-owner-command-center-29';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
