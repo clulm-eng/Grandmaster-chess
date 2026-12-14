@@ -4277,6 +4277,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     if (onlineEloFinalizeHandler) {
       try { onlineEloFinalizeHandler(message); } catch (err) { console.warn('Online Elo finalization failed:', err); }
     }
+    // Bot rooms are spectator-visible but unrated; still publish the terminal state.
+    if (window.gmBotLiveRoom && typeof window.gmSyncOnlineBoard === 'function') {
+      Promise.resolve(window.gmSyncOnlineBoard()).catch(err => console.warn('Bot game finish sync failed:', err));
+    }
     saveActiveGameState();
   }
 
