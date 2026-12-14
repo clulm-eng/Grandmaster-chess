@@ -3362,10 +3362,21 @@ if ("serviceWorker" in navigator) {
       .from('grandmaster_player_tags')
       .select('username,tag');
     if (!tagError && Array.isArray(tagRows)) {
+      // A player can own several tags. The leaderboard must show the highest-
+      // priority identity tag, not whichever row Supabase happens to return first.
+      const tagPriority = {
+        'OWNER': 100, 'FOUNDER': 100, 'ADMIN': 90, 'DEV': 85, 'MOD': 80,
+        'WORLD CHAMP': 70, 'GRANDMASTER': 65, 'VIP': 50, 'BETA TESTER': 40,
+        'GALAXY PIECES': 30, 'STALEMATE': 20, 'PWTO': 10
+      };
+      const priorityOf = tag => tagPriority[String(tag || '').trim().toUpperCase()] || 0;
       livePlayerTags = new Map();
       tagRows.forEach(row => {
         const key = String(row.username || '').trim().toLowerCase();
-        if (key && !livePlayerTags.has(key)) livePlayerTags.set(key, String(row.tag || ''));
+        const tag = String(row.tag || '').trim();
+        if (!key || !tag) return;
+        const current = livePlayerTags.get(key);
+        if (!current || priorityOf(tag) > priorityOf(current)) livePlayerTags.set(key, tag);
       });
     }
     renderGlobalLeaderboard();
