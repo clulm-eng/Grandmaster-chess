@@ -7251,6 +7251,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let onlineEloSubmitStarted = false;
     let onlineBotRoom = false;
     let lockedModeValue = null;
+    let lastAppliedRoomUpdatedAt = 0;
     let roomSyncQueue = Promise.resolve();
 
     const panel = document.createElement('div');
@@ -7479,6 +7480,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { data: room, error } = await onlineClient.from('chess_rooms').select('*').eq('room_code',roomCode).eq('status','playing').in('room_type',['quick','bot']).maybeSingle();
       if (error || !room || !(await isRoomCurrentlyLive(room))) return showStatus('That game is no longer live or its player is offline. Refresh the live games list.');
       stopMatchmaking(); stopLiveGamesRefresh(); spectatorMode=true; window.gmSpectatorMode=true; onlineEloSubmitStarted=false;
+      lastAppliedRoomUpdatedAt=0;
       onlineRoomCode=room.room_code; onlineSide=null; matchedRoomCode=null; opponentPieceStyle='classic'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); flipped=false; modeSelect.value='pvp'; initGame();
       if (room.fen) { engine.loadFEN(room.fen); legalMovesCache=engine.getLegalMoves(); fenSnapshots=[room.fen]; sanHistory=Array.isArray(room.san_history)?room.san_history.slice():[]; renderAll(); }
@@ -7505,7 +7507,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       stopLiveGamesRefresh();
       if (spectatorPresenceTimer) clearInterval(spectatorPresenceTimer);
       spectatorPresenceTimer = null; if (roomChannel && onlineClient) { await onlineClient.removeChannel(roomChannel); roomChannel=null; }
-      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
+      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; lastAppliedRoomUpdatedAt=0; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); window.gmOnlinePlayerNames=null; window.gmOnlineOpponentAvatarUrl=''; flipped=false; roomDisplay.textContent='';
       leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games'; liveGamesList.style.display='none'; setOnlineControls(false);
       boardEl.style.pointerEvents='';
@@ -7577,6 +7579,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      const incomingUpdatedAt = row.updated_at ? Date.parse(row.updated_at) : 0;
+      if (incomingUpdatedAt && incomingUpdatedAt < lastAppliedRoomUpdatedAt) return;
+      if (incomingUpdatedAt) lastAppliedRoomUpdatedAt = incomingUpdatedAt;
       const roomModsChanged = spectatorMode ? false : applyGrandmasterRoomMods(row.gm_mods);
       if (row.status === 'finished' && (!row.fen || row.fen === engine.getFEN()) && !gameOver) {
         gameOver = true; clearInterval(clockInterval);
@@ -7716,7 +7721,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         await roomSyncQueue.catch(() => {});
         if (roomChannel) { await onlineClient.removeChannel(roomChannel); roomChannel = null; }
         await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
-        onlineRoomCode=null; onlineSide=null; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
+        onlineRoomCode=null; onlineSide=null; lastAppliedRoomUpdatedAt=0; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
       } else if (onlineRoomCode) return;
       const code=makeRoomCode();
       const {data:created,error}=await onlineClient.from('chess_rooms').insert({room_code:code,white_player:authUid,white_username:activeAccountUsername||myProfile.username||'Player',fen:engine.getFEN(),san_history:[],room_type:'bot',status:'waiting'}).select().maybeSingle();
@@ -7727,7 +7732,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         return showStatus('Could not start live bot game: '+(startError&&startError.message||'unknown error'));
       }
       lockedModeValue=modeSelect.value;
-      onlineBotRoom=true; window.gmBotLiveRoom=true; onlineRoomCode=code; onlineSide='w'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide='w';
+      onlineBotRoom=true; window.gmBotLiveRoom=true; lastAppliedRoomUpdatedAt=0; onlineRoomCode=code; onlineSide='w'; window.gmBoardOnlineActive=true; window.gmBoardOnlineSide='w';
       window.gmOnlinePlayerNames={top:'Grandmaster Bot',bottom:String(myProfile.name||activeAccountUsername),topTag:'BOT',bottomTag:'YOU',topColor:'#a855f7',bottomColor:'#38bdf8'};
       updatePlayerBars(); roomDisplay.textContent='🤖 Live Bot Game · '+code; setOnlineControls(true); subscribeToRoom();
       showStatus('Bot match is live and can now be watched by other players.');
@@ -7755,6 +7760,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         showStatus('Matchmaking returned the same player for both colors. Please search again.');
         return;
       }
+      lastAppliedRoomUpdatedAt = 0;
       onlineRoomCode = room.room_code;
       onlineSide = assignedSide;
       onlineBotRoom = false;
@@ -7932,6 +7938,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      lastAppliedRoomUpdatedAt = 0;
       onlineBotRoom = false;
       lockedModeValue = null;
       window.gmBotLiveRoom = false;
