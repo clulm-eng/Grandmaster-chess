@@ -47,6 +47,9 @@ begin
 end;
 $$;
 
+revoke all on function public.save_grandmaster_public_profile(text, integer, integer, integer, integer, integer) from public, anon;
+grant execute on function public.save_grandmaster_public_profile(text, integer, integer, integer, integer, integer) to authenticated;
+
 -- This function is called only by the finish-online-game Edge Function.
 create or replace function public.finish_grandmaster_online_game_internal(
   p_room_code text,
