@@ -62,6 +62,27 @@ update public.chess_rooms
      or san_history <> '[]'::jsonb
    );
 
+-- Expire rooms only when all human participants have been offline for five minutes.
+update public.chess_rooms r
+   set status='finished', result=coalesce(r.result,'Abandoned - offline'), updated_at=now()
+  from public.grandmaster_public_profiles wp
+ where r.white_player=wp.user_id::text and r.status='waiting'
+   and wp.last_seen < now()-interval '5 minutes' and not r.elo_applied;
+update public.chess_rooms r
+   set status='finished', result=coalesce(r.result,'Abandoned - offline'), updated_at=now()
+  from public.grandmaster_public_profiles wp
+ where r.white_player=wp.user_id::text and r.status='playing' and r.room_type='bot'
+   and wp.last_seen < now()-interval '5 minutes' and not r.elo_applied;
+update public.chess_rooms r
+   set status='finished', result=coalesce(r.result,'Abandoned - offline'), updated_at=now()
+  from public.grandmaster_public_profiles wp, public.grandmaster_public_profiles bp
+ where r.white_player=wp.user_id::text and r.black_player=bp.user_id::text
+   and r.status='playing' and r.room_type<>'bot'
+   and wp.last_seen < now()-interval '5 minutes'
+   and bp.last_seen < now()-interval '5 minutes' and not r.elo_applied;
+update public.chess_rooms set status='finished',updated_at=now()
+ where status in ('waiting','playing') and elo_applied;
+
 alter table public.chess_rooms enable row level security;
 
 drop policy if exists "Public can read chess rooms" on public.chess_rooms;
@@ -218,6 +239,48 @@ create trigger chess_rooms_touch_updated_at
 before update on public.chess_rooms
 for each row execute function public.set_chess_rooms_updated_at();
 
+create or replace function public.enforce_one_active_chess_room_per_player()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $function$
+declare
+  v_user text;
+begin
+  if new.status not in ('waiting','playing') then return new; end if;
+  if tg_op='UPDATE'
+     and old.status in ('waiting','playing')
+     and new.status=old.status
+     and new.white_player is not distinct from old.white_player
+     and new.black_player is not distinct from old.black_player then
+    return new;
+  end if;
+  for v_user in
+    select distinct player_id
+      from unnest(array[new.white_player,new.black_player]) as player_id
+     where player_id is not null
+     order by player_id
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(v_user,0));
+    if exists (
+      select 1 from public.chess_rooms r
+       where r.room_code is distinct from new.room_code
+         and r.status in ('waiting','playing')
+         and (r.white_player=v_user or r.black_player=v_user)
+    ) then
+      raise exception 'A player can only be in one active online game at a time. Finish or leave the other game first.';
+    end if;
+  end loop;
+  return new;
+end;
+$function$;
+revoke all on function public.enforce_one_active_chess_room_per_player() from public, anon, authenticated;
+drop trigger if exists chess_rooms_one_active_game_per_player on public.chess_rooms;
+create trigger chess_rooms_one_active_game_per_player
+before insert or update of white_player,black_player,status on public.chess_rooms
+for each row execute function public.enforce_one_active_chess_room_per_player();
+
 create or replace function public.grandmaster_join_online_room(p_room_code text)
 returns jsonb
 language plpgsql
@@ -230,6 +293,10 @@ declare
 begin
   if auth.uid() is null then raise exception 'Sign in before joining an online game.'; end if;
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
+  if exists (select 1 from public.chess_rooms r where r.status in ('waiting','playing')
+    and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)) then
+    raise exception 'You already have an active online game. Finish or leave it first.';
+  end if;
 
   select username into v_username from public.grandmaster_player_accounts where user_id = auth.uid();
   if v_username is null then raise exception 'Your secure chess account is not linked.'; end if;
@@ -244,6 +311,11 @@ begin
   if v_room.white_player = auth.uid()::text then raise exception 'You cannot join your own room.'; end if;
   if exists (select 1 from public.grandmaster_player_bans where user_id::text = v_room.white_player) then
     raise exception 'That host is not eligible to start an online game.';
+  end if;
+  if exists (select 1 from public.chess_rooms r where r.room_code <> v_room.room_code
+    and r.status in ('waiting','playing')
+    and (r.white_player=v_room.white_player or r.black_player=v_room.white_player)) then
+    raise exception 'That host already has another active game.';
   end if;
   if not exists (
     select 1 from public.grandmaster_player_accounts a
@@ -283,6 +355,10 @@ declare
 begin
   if auth.uid() is null then raise exception 'Sign in before playing online.'; end if;
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
+  if exists (select 1 from public.chess_rooms r where r.status in ('waiting','playing')
+    and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)) then
+    raise exception 'You already have an active online game. Finish or leave it first.';
+  end if;
 
   select username into v_username from public.grandmaster_player_accounts where user_id = auth.uid();
   if v_username is null then raise exception 'Your secure chess account is not linked.'; end if;
@@ -301,6 +377,12 @@ begin
      and not exists (
        select 1 from public.grandmaster_player_bans b
         where b.user_id::text = r.white_player
+     )
+     and not exists (
+       select 1 from public.chess_rooms active
+        where active.room_code <> r.room_code
+          and active.status in ('waiting','playing')
+          and (active.white_player=r.white_player or active.black_player=r.white_player)
      )
    order by r.created_at desc
    limit 1
@@ -385,6 +467,11 @@ declare
 begin
   if auth.uid() is null then raise exception 'Sign in before publishing a live bot game.'; end if;
   if public.is_grandmaster_player_banned() then raise exception 'This chess account is banned from online play.'; end if;
+  if exists (select 1 from public.chess_rooms r where r.room_code <> upper(btrim(p_room_code))
+    and r.status in ('waiting','playing')
+    and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)) then
+    raise exception 'You already have an active online game. Finish or leave it first.';
+  end if;
 
   select * into v_room from public.chess_rooms
    where room_code = upper(btrim(p_room_code))
