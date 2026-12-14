@@ -8193,6 +8193,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <li><strong>Profile image safety:</strong> profile pictures must point to the signed-in player's own uploaded avatar.</li>
 <li><strong>Finished match protection:</strong> finished rooms cannot be reopened, and live bot rooms must use the guarded start flow.</li>
 <li><strong>Database setup maintenance:</strong> refreshed the SQL setup files so rerunning them no longer restores public room writes or client-controlled Elo updates.</li>
+<li><strong>Matchmaking isolation:</strong> room-code joins are limited to private rooms; Quick Match and friend duels must use their own validated join paths.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
@@ -8211,7 +8212,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-14-deep-audit-fixes-45';
+  const version = '2026-12-14-deep-audit-fixes-46';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
