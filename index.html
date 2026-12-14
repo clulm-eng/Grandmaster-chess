@@ -7737,29 +7737,19 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
 <li><strong>Live game filtering:</strong> only Quick Matches with both players recently online appear; spectator sessions stop when a player disconnects or the game ends.</li>
-<li><strong>Watch Live Games:</strong> browse public Quick Match games and follow either player's moves in real time with a read-only spectator board.</li>
-<li><strong>Quick Match colors:</strong> each player is assigned White or Black from room participant IDs, preventing both players from being assigned the same side.</li>
-<li><strong>Online-only matchmaking:</strong> Quick Match and private rooms reject offline hosts, and friend duel invitations are only available while the friend is online.</li>
-<li><strong>No bot takeover:</strong> online matches never start or run the computer opponent for a disconnected player.</li>
-<li><strong>Online move highlights:</strong> opponent moves highlight their origin and destination squares just like your own moves.</li>
-<li><strong>Quick Match player sync:</strong> refresh room state after subscriptions connect and poll as a fallback so the waiting player is notified when a match is found.</li>
-<li><strong>Online matchmaking security:</strong> secured room access and realtime room updates for signed-in players.</li>
-<li><strong>Mobile layout:</strong> removed the floating bottom overlay; sidebar tabs stay in normal page flow with a scrollable panel and safe-area spacing.</li>
-<li><strong>Mobile spacing:</strong> improved bottom spacing and reduced overlap on small screens.</li>
-<li><strong>Automatic updates:</strong> the app checks for new versions and shows an Update button when one is ready.</li>
-<li><strong>Profile pictures:</strong> choose a photo from your library or take one with your camera. Pictures sync to your account and appear on the leaderboard and in online matches.</li>
-<li><strong>Bottom dock:</strong> corrected the mobile bottom-dock overlap.</li>
-<li><strong>Bot Classic skins:</strong> bots always use the Classic skin, including when the board is flipped; your pieces keep your equipped skin.</li>
-<li><strong>Bot skin color fix:</strong> corrected bot-side detection so the Classic skin stays on the bot's pieces.</li>
-<li><strong>Cosmetic effects:</strong> preserved cosmetic effects and online skin separation so each player sees the correct skins.</li>
-<li><strong>Earlier improvements:</strong> repaired Owner/Admin mods and online syncing, improved badge grants, and fixed equipped-skin restoration and shop previews.</li>
+<li><strong>Watch Live Games:</strong> browse public Quick Match games and follow both players' moves in real time on a read-only board.</li>
+<li><strong>Quick Match colors:</strong> players are assigned opposite sides so both players cannot receive the same color.</li>
+<li><strong>Online-only matchmaking:</strong> offline players cannot connect to or start an online match.</li>
+<li><strong>No bot takeover:</strong> bots never take over for disconnected or offline players in online matches.</li>
+<li><strong>Opponent move highlights:</strong> every opponent move highlights its starting and destination squares during the live game.</li>
+<li><strong>Live match synchronization:</strong> room state refreshes after connections and uses a fallback poll so both players see when a match is ready.</li>
 </ul>
     <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-complete-update-history-27';
+  const version = '2026-12-13-latest-update-only-28';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
