@@ -7713,6 +7713,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const authUid = await getOnlineAuthUid();
       if (!authUid || !activeAccountUsername) { showStatus('Sign in to publish your bot game in Watch Live Games. You can still play locally.'); return; }
       if (onlineRoomCode && onlineBotRoom) {
+        await roomSyncQueue.catch(() => {});
         if (roomChannel) { await onlineClient.removeChannel(roomChannel); roomChannel = null; }
         await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
         onlineRoomCode=null; onlineSide=null; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
@@ -7921,6 +7922,8 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       stopMatchmaking();
       onlineEloSubmitStarted = false;
       if (onlineRoomCode && onlineClient) {
+        // Drain in-flight move writes before marking the room finished.
+        await roomSyncQueue.catch(() => {});
         await onlineClient.from('chess_rooms').update({ status: 'finished' }).eq('room_code', onlineRoomCode);
       }
       if (roomChannel) {
@@ -7962,10 +7965,16 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     };
     window.gmSyncOnlineBoard = async function() {
       if (spectatorMode || !onlineRoomCode || !onlineClient || receivingRemoteMove) return false;
-      const { error } = await onlineClient.from('chess_rooms').update({
-        fen: engine.getFEN(), san_history: sanHistory.slice(), status: gameOver ? 'finished' : 'playing'
-      }).eq('room_code', onlineRoomCode);
-      if (error) { showStatus('Owner mod sync failed: ' + error.message); return false; }
+      const roomCodeAtSync = onlineRoomCode;
+      const update = { fen: engine.getFEN(), san_history: sanHistory.slice(), status: gameOver ? 'finished' : 'playing' };
+      roomSyncQueue = roomSyncQueue.catch(() => {}).then(async () => {
+        if (!onlineClient || onlineRoomCode !== roomCodeAtSync) return false;
+        const { error } = await onlineClient.from('chess_rooms').update(update).eq('room_code', roomCodeAtSync);
+        if (error) { showStatus('Owner mod sync failed: ' + error.message); return false; }
+        return true;
+      });
+      const synced = await roomSyncQueue;
+      if (!synced) return false;
       showStatus('Owner change synced to both players.');
       return true;
     };
