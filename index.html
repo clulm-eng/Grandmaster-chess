@@ -2037,6 +2037,45 @@ if ("serviceWorker" in navigator) {
       </div>
       <div id="owner-tools-panel" class="hidden">
       <button type="button" id="gm-owner-logout" style="width:100%;border-color:#ef4444;color:#fca5a5;">Sign Out of Owner Account</button>
+      <section id="gm-owner-command-center" style="display:grid;gap:9px;margin:4px 0 10px;">
+        <div style="font-size:13px;font-weight:900;color:#ffd700;letter-spacing:.4px;">OWNER COMMAND CENTER</div>
+        <details open class="tag-giver-box" style="border-color:#38bdf8;">
+          <summary style="font-weight:800;color:#7dd3fc;cursor:pointer;">👥 1. Player Management</summary>
+          <div style="display:flex;gap:8px;margin-top:9px;"><button type="button" id="gm-owner-refresh-players" style="flex:1;">Refresh Players</button><span id="gm-owner-player-count" style="font-size:11px;color:var(--text-muted);align-self:center;">Loading…</span></div>
+          <div id="gm-owner-player-list" style="display:grid;gap:6px;margin-top:8px;font-size:12px;">Sign in as Owner to load players.</div>
+        </details>
+        <details open class="tag-giver-box" style="border-color:#fbbf24;">
+          <summary style="font-weight:800;color:#fbbf24;cursor:pointer;">♟ 2. Game Controls</summary>
+          <div style="font-size:11px;color:var(--text-muted);margin:7px 0;">Inspect active online games or end a game. Ending a game is recorded in the Owner activity log.</div>
+          <button type="button" id="gm-owner-refresh-games" style="width:100%;">Refresh Active Games</button>
+          <div id="gm-owner-game-list" style="display:grid;gap:6px;margin-top:8px;font-size:12px;">Loading active games…</div>
+        </details>
+        <details class="tag-giver-box" style="border-color:#ef4444;">
+          <summary style="font-weight:800;color:#fca5a5;cursor:pointer;">🛡 3. Moderation</summary>
+          <div style="font-size:11px;color:var(--text-muted);margin:8px 0;">Owner-only kick, ban, and unban controls. Actions are checked by Supabase and recorded.</div>
+          <button type="button" id="gm-owner-open-moderation" style="width:100%;">Open Moderation Controls</button>
+        </details>
+        <details class="tag-giver-box" style="border-color:#d4af37;">
+          <summary style="font-weight:800;color:#ffd700;cursor:pointer;">🏆 4. ELO Management</summary>
+          <div style="font-size:11px;color:var(--text-muted);margin:8px 0;">Set a player's online rating using the secure Owner-only ELO action.</div>
+          <button type="button" id="gm-owner-open-elo" style="width:100%;">Open ELO Controls</button>
+        </details>
+        <details class="tag-giver-box" style="border-color:#8ce02c;">
+          <summary style="font-weight:800;color:#8ce02c;cursor:pointer;">📊 5. Statistics</summary>
+          <button type="button" id="gm-owner-refresh-stats" style="width:100%;margin-top:8px;">Refresh Statistics</button>
+          <div id="gm-owner-statistics" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;"></div>
+        </details>
+        <details class="tag-giver-box" style="border-color:#26c2a3;">
+          <summary style="font-weight:800;color:#6ee7b7;cursor:pointer;">📡 6. Live Monitoring</summary>
+          <div style="font-size:11px;color:var(--text-muted);margin:7px 0;">Active matches refresh automatically while the Owner panel is open.</div>
+          <div id="gm-owner-live-monitor" style="display:grid;gap:6px;font-size:12px;">Waiting for live game data…</div>
+        </details>
+        <details class="tag-giver-box" style="border-color:#a78bfa;">
+          <summary style="font-weight:800;color:#c4b5fd;cursor:pointer;">📜 7. Admin Activity Log</summary>
+          <button type="button" id="gm-owner-refresh-log" style="width:100%;margin-top:8px;">Refresh Activity Log</button>
+          <div id="gm-owner-activity-log" style="display:grid;gap:6px;margin-top:8px;font-size:11px;">No activity loaded yet.</div>
+        </details>
+      </section>
       <div class="tag-giver-box" style="border-color:#38bdf8;">
         <span style="font-size:12px;font-weight:800;color:#7dd3fc;">&#128100; ADMIN ACCOUNT ACCESS</span>
         <input id="gm-admin-email" type="text" placeholder="Player chess username" autocomplete="off" style="width:100%;padding:10px;">
@@ -6235,6 +6274,183 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
     return client;
   }
+
+  // Owner command center: all reads and mutations run only after the server
+  // verifies the signed-in account against grandmaster_owners.
+  let ownerDashboardRefreshTimer = null;
+  function ownerDashboardNode(tag, text, style) {
+    const node = document.createElement(tag);
+    node.textContent = text == null ? '' : String(text);
+    if (style) node.style.cssText = style;
+    return node;
+  }
+  async function ownerRecordActivity(action, target, details) {
+    try {
+      const client = await verifyGrandmasterOwner();
+      const { error } = await client.rpc('owner_log_activity', {
+        p_action: action, p_target: target || '', p_details: details || ''
+      });
+      if (error) throw error;
+      await refreshOwnerActivityLog();
+    } catch (e) { console.warn('Owner activity log write failed:', e.message || e); }
+  }
+  function ownerFormatTime(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'Unknown time' : date.toLocaleString();
+  }
+  function ownerRenderRows(container, rows, emptyText, formatter) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!rows || !rows.length) {
+      container.appendChild(ownerDashboardNode('div', emptyText, 'color:var(--text-muted);padding:7px;'));
+      return;
+    }
+    rows.forEach(item => {
+      const row = ownerDashboardNode('div', '', 'background:#12110f;border:1px solid #383531;border-radius:7px;padding:8px;min-width:0;');
+      formatter(row, item);
+      container.appendChild(row);
+    });
+  }
+  async function refreshOwnerPlayers() {
+    const client = await verifyGrandmasterOwner();
+    const list = document.getElementById('gm-owner-player-list');
+    const count = document.getElementById('gm-owner-player-count');
+    const { data, error } = await client.from('grandmaster_public_profiles')
+      .select('username,display_name,elo,wins,losses,draws,last_seen')
+      .order('last_seen', { ascending: false }).limit(100);
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    const online = rows.filter(p => p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 120000);
+    if (count) count.textContent = online.length + ' online / ' + rows.length + ' recent profiles';
+    ownerRenderRows(list, online.slice(0, 25), 'No players have checked in during the last 2 minutes.', (row, p) => {
+      const top = ownerDashboardNode('div', '@' + (p.username || 'Player') + '  ·  ' + Number(p.elo || 0) + ' Elo', 'font-weight:800;color:#fff;overflow-wrap:anywhere;');
+      const sub = ownerDashboardNode('div', (p.display_name || p.username || 'Player') + '  ·  W ' + (p.wins || 0) + ' / L ' + (p.losses || 0) + ' / D ' + (p.draws || 0), 'color:var(--text-muted);margin-top:3px;');
+      row.append(top, sub);
+    });
+    return rows;
+  }
+  async function refreshOwnerGames() {
+    const client = await verifyGrandmasterOwner();
+    const { data, error } = await client.from('chess_rooms')
+      .select('room_code,white_username,black_username,status,updated_at,room_type')
+      .in('status', ['waiting','playing']).order('updated_at', { ascending: false }).limit(50);
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    const renderGame = (row, game, allowEnd) => {
+      const label = ownerDashboardNode('div',
+        (game.white_username || 'White waiting') + ' vs ' + (game.black_username || 'Black waiting'),
+        'font-weight:800;color:#fff;overflow-wrap:anywhere;');
+      const meta = ownerDashboardNode('div',
+        'Room ' + game.room_code + ' · ' + String(game.status || '').toUpperCase() + ' · ' + ownerFormatTime(game.updated_at),
+        'font-size:10px;color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere;');
+      row.append(label, meta);
+      if (allowEnd) {
+        const btn = ownerDashboardNode('button', 'End Game', 'margin-top:6px;width:100%;border-color:#ef4444;color:#fca5a5;');
+        btn.type = 'button';
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const verified = await verifyGrandmasterOwner();
+            const { error: endError } = await verified.rpc('owner_end_chess_room', { p_room_code: game.room_code });
+            if (endError) throw endError;
+            await refreshOwnerDashboard();
+          } catch (e) { btn.textContent = e.message || 'Could not end game'; btn.disabled = false; }
+        });
+        row.appendChild(btn);
+      }
+    };
+    ownerRenderRows(document.getElementById('gm-owner-game-list'), rows, 'There are no active online games.', (row, game) => renderGame(row, game, true));
+    ownerRenderRows(document.getElementById('gm-owner-live-monitor'), rows, 'No active matches right now.', (row, game) => renderGame(row, game, false));
+    return rows;
+  }
+  async function refreshOwnerStatistics() {
+    const client = await verifyGrandmasterOwner();
+    const [profiles, activeRooms, allRooms] = await Promise.all([
+      client.from('grandmaster_public_profiles').select('user_id,elo,wins,losses,draws,last_seen'),
+      client.from('chess_rooms').select('room_code,status').in('status', ['waiting','playing']),
+      client.from('chess_rooms').select('room_code,status')
+    ]);
+    for (const result of [profiles, activeRooms, allRooms]) if (result.error) throw result.error;
+    const ps = profiles.data || [], rs = allRooms.data || [];
+    const online = ps.filter(p => p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 120000).length;
+    const wins = ps.reduce((n,p)=>n+Number(p.wins||0),0);
+    const games = rs.filter(r=>r.status==='finished').length;
+    const stats = [
+      ['Online Players', online], ['Player Profiles', ps.length],
+      ['Active Games', (activeRooms.data||[]).length], ['Finished Games', games],
+      ['Total Wins', wins], ['Average Elo', ps.length ? Math.round(ps.reduce((n,p)=>n+Number(p.elo||0),0)/ps.length) : 0]
+    ];
+    const box = document.getElementById('gm-owner-statistics');
+    if (box) {
+      box.replaceChildren();
+      stats.forEach(([label,value]) => {
+        const cell=ownerDashboardNode('div','', 'background:#12110f;border:1px solid #383531;border-radius:7px;padding:9px;');
+        cell.append(ownerDashboardNode('div',value,'font-size:18px;font-weight:900;color:#fff;'),ownerDashboardNode('div',label,'font-size:10px;color:var(--text-muted);'));
+        box.appendChild(cell);
+      });
+    }
+  }
+  async function refreshOwnerActivityLog() {
+    const client = await verifyGrandmasterOwner();
+    const { data, error } = await client.rpc('owner_get_activity_log', { p_limit: 50 });
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    ownerRenderRows(document.getElementById('gm-owner-activity-log'), rows, 'No Owner or Admin actions have been recorded yet.', (row, item) => {
+      row.append(
+        ownerDashboardNode('div', item.action || 'Owner action', 'font-weight:800;color:#c4b5fd;'),
+        ownerDashboardNode('div', [item.target, item.details].filter(Boolean).join(' · '), 'margin-top:3px;color:#ddd;overflow-wrap:anywhere;'),
+        ownerDashboardNode('div', ownerFormatTime(item.created_at), 'margin-top:3px;color:var(--text-muted);font-size:10px;')
+      );
+    });
+  }
+  async function refreshOwnerDashboard() {
+    if (!gmOwnerVerified) return;
+    const jobs = [
+      ['players', refreshOwnerPlayers], ['games', refreshOwnerGames],
+      ['stats', refreshOwnerStatistics], ['log', refreshOwnerActivityLog]
+    ];
+    await Promise.all(jobs.map(async ([name, fn]) => {
+      try { await fn(); }
+      catch (e) {
+        const targetId = name === 'players' ? 'gm-owner-player-list' : name === 'games' ? 'gm-owner-game-list' : name === 'stats' ? 'gm-owner-statistics' : 'gm-owner-activity-log';
+        const target = document.getElementById(targetId);
+        if (target) target.textContent = 'Could not load: ' + (e.message || 'Request failed.');
+      }
+    }));
+    if (!ownerDashboardRefreshTimer) ownerDashboardRefreshTimer = setInterval(() => {
+      if (gmOwnerVerified && ownerBackdrop && !ownerBackdrop.classList.contains('hidden')) {
+        refreshOwnerGames().catch(e => console.warn('Owner live monitor refresh failed:', e));
+      }
+    }, 10000);
+  }
+  function ownerScrollToControl(inputId) {
+    const input = document.getElementById(inputId);
+    const target = input && input.closest('.tag-giver-box');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.style.outline = '2px solid #ffd700';
+      setTimeout(() => { target.style.outline = ''; }, 1600);
+    }
+  }
+  const ownerRefreshPlayersBtn = document.getElementById('gm-owner-refresh-players');
+  if (ownerRefreshPlayersBtn) ownerRefreshPlayersBtn.addEventListener('click', () => refreshOwnerPlayers().catch(e => {
+    document.getElementById('gm-owner-player-list').textContent = e.message || 'Could not load players.';
+  }));
+  const ownerRefreshGamesBtn = document.getElementById('gm-owner-refresh-games');
+  if (ownerRefreshGamesBtn) ownerRefreshGamesBtn.addEventListener('click', () => refreshOwnerGames().catch(e => {
+    document.getElementById('gm-owner-game-list').textContent = e.message || 'Could not load games.';
+  }));
+  const ownerRefreshStatsBtn = document.getElementById('gm-owner-refresh-stats');
+  if (ownerRefreshStatsBtn) ownerRefreshStatsBtn.addEventListener('click', () => refreshOwnerStatistics().catch(e => {
+    document.getElementById('gm-owner-statistics').textContent = e.message || 'Could not load statistics.';
+  }));
+  const ownerRefreshLogBtn = document.getElementById('gm-owner-refresh-log');
+  if (ownerRefreshLogBtn) ownerRefreshLogBtn.addEventListener('click', () => refreshOwnerActivityLog().catch(e => {
+    document.getElementById('gm-owner-activity-log').textContent = e.message || 'Could not load activity log.';
+  }));
+  document.getElementById('gm-owner-open-moderation').addEventListener('click', () => ownerScrollToControl('gm-moderation-username'));
+  document.getElementById('gm-owner-open-elo').addEventListener('click', () => ownerScrollToControl('gm-elo-username'));
+
   // Restore the Supabase owner session after a page refresh so the owner
   // remains authorized to use the mod menu without signing in every time.
   const restoreOwnerSessionTimer = setInterval(async () => {
@@ -6246,6 +6462,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (error) throw error;
       if (data && data.session) {
         await verifyGrandmasterOwner();
+        await refreshOwnerDashboard();
         if (ownerAuthStatus) ownerAuthStatus.textContent = 'Owner session restored. Mod menu unlocked.';
       } else {
         gmOwnerVerified = false;
@@ -6344,6 +6561,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;
       await verifyGrandmasterOwner();
+      await refreshOwnerDashboard();
       document.getElementById('gm-owner-password').value = '';
     } catch (e) {
       gmOwnerVerified = false; gmAdminVerified = false; ownerUnlocked = false;
@@ -6439,6 +6657,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { error } = await client.rpc('grant_grandmaster_admin_username', { p_username: username });
       if (error) throw error;
       status.textContent = 'Admin access granted to @' + username + '.';
+      await ownerRecordActivity('Granted Admin access', '@' + username, 'Admin privileges granted by Owner.');
     } catch (e) { status.textContent = e.message || 'Could not grant Admin access.'; }
   });
   document.getElementById('gm-revoke-admin').addEventListener('click', async () => {
@@ -6450,6 +6669,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { error } = await client.rpc('revoke_grandmaster_admin_username', { p_username: username });
       if (error) throw error;
       status.textContent = 'Admin access removed from @' + username + '.';
+      await ownerRecordActivity('Removed Admin access', '@' + username, 'Admin privileges revoked by Owner.');
     } catch (e) { status.textContent = e.message || 'Could not remove Admin access.'; }
   });
   document.getElementById('gm-admin-best-move').addEventListener('click', async () => {
@@ -6481,6 +6701,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const { error } = await client.rpc(rpcName, { p_username: username, p_tag: tag });
       if (error) throw error;
       tagStatus.textContent = remove ? tag + ' removed from @' + username + '.' : tag + ' granted to @' + username + '.';
+      await ownerRecordActivity(remove ? 'Removed player tag' : 'Granted player tag', '@' + username, tag);
       if ((myProfile.username || '').toLowerCase() === username.toLowerCase()) await refreshRemotePlayerTags();
     } catch (e) { tagStatus.textContent = e.message || 'Tag update failed.'; }
   }
@@ -6504,6 +6725,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       });
       if (error) throw error;
       eloStatus.textContent = '@' + username + ' now has ' + Number(data) + ' Elo.';
+      await ownerRecordActivity('Changed player Elo', '@' + username, 'New Elo: ' + Number(data));
       await refreshLiveLeaderboard();
     } catch (e) { eloStatus.textContent = e.message || 'Could not update player Elo.'; }
   });
@@ -6524,6 +6746,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         });
         if (error) throw error;
         statusEl.textContent = data && data.message ? data.message : '@' + username + ' moderation updated.';
+        await ownerRecordActivity(action === 'kick' ? 'Kicked player' : action === 'ban' ? 'Banned player' : 'Unbanned player', '@' + username, data && data.message ? data.message : 'Owner moderation action.');
       } catch (e) {
         statusEl.textContent = e.message || 'Could not update player moderation.';
       } finally { button.disabled = false; }
