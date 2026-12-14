@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: room, error: roomError } = await admin.from("chess_rooms")
-    .select("room_code,status,room_type,white_player,black_player,white_username,black_username,gm_mods,fen,san_history,fen_history,elo_applied")
+    .select("room_code,status,room_type,white_player,black_player,white_username,black_username,gm_mods,fen,san_history,fen_history,elo_applied,result")
     .eq("room_code", roomCode).maybeSingle();
   if (roomError || !room) return reply(404, { error: "Online game not found." });
   const uid = authData.user.id;
@@ -82,6 +82,10 @@ Deno.serve(async (req: Request) => {
   if (chess.isCheckmate()) result = chess.turn() === "w" ? "black_win" : "white_win";
   else if (chess.isDraw()) result = "draw";
   else return reply(409, { error: "This game ending could not be verified. No Elo was changed." });
+
+  if (room.result && room.result !== result) {
+    return reply(409, { error: "This game was closed or assigned a different result. No Elo was changed." });
+  }
 
   const { data, error } = await admin.rpc("finish_grandmaster_online_game_internal", {
     p_room_code: roomCode,
