@@ -321,6 +321,58 @@ begin
 end;
 $$;
 
+create or replace function public.set_grandmaster_room_mods(p_room_code text, p_mods jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $
+declare
+  v_owner_color text;
+  v_rows integer;
+  v_mods jsonb;
+begin
+  if auth.uid() is null or not (
+    public.is_grandmaster_owner() or public.is_grandmaster_admin()
+  ) then
+    raise exception 'Owner or Admin permission required.';
+  end if;
+  if p_mods is null or jsonb_typeof(p_mods) <> 'object' then
+    raise exception 'Invalid game mod settings.';
+  end if;
+
+  v_owner_color := p_mods->>'owner_color';
+  if v_owner_color is null or v_owner_color not in ('w','b') then
+    raise exception 'The online player side could not be verified.';
+  end if;
+
+  v_mods := jsonb_build_object(
+    'enabled', true,
+    'owner_color', v_owner_color,
+    'godMode', coalesce((p_mods->>'godMode')::boolean, false),
+    'freeMove', coalesce((p_mods->>'freeMove')::boolean, false),
+    'doubleTurn', coalesce((p_mods->>'doubleTurn')::boolean, false),
+    'royalShield', coalesce((p_mods->>'royalShield')::boolean, false),
+    'freezeOpponent', coalesce((p_mods->>'freezeOpponent')::boolean, false),
+    'instantPromotion', coalesce((p_mods->>'instantPromotion')::boolean, false)
+  );
+
+  update public.chess_rooms
+     set gm_mods = v_mods, updated_at = now()
+   where room_code = upper(btrim(p_room_code))
+     and (
+       (white_player = auth.uid()::text and v_owner_color = 'w')
+       or (black_player = auth.uid()::text and v_owner_color = 'b')
+     );
+
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then
+    raise exception 'Your signed-in side does not match that online room.';
+  end if;
+  return true;
+end;
+$;
+
 create or replace function public.grandmaster_start_bot_room(p_room_code text)
 returns jsonb
 language plpgsql
@@ -355,6 +407,8 @@ $$;
 
 revoke all on function public.grandmaster_join_online_room(text) from public, anon;
 revoke all on function public.grandmaster_join_quick_match() from public, anon;
+revoke all on function public.set_grandmaster_room_mods(text, jsonb) from public, anon;
+grant execute on function public.set_grandmaster_room_mods(text, jsonb) to authenticated;
 revoke all on function public.grandmaster_start_bot_room(text) from public, anon;
 grant execute on function public.grandmaster_join_online_room(text) to authenticated;
 grant execute on function public.grandmaster_join_quick_match() to authenticated;
