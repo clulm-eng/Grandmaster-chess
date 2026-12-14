@@ -6,6 +6,21 @@ alter table public.grandmaster_public_profiles
 alter table public.grandmaster_public_profiles
   add column if not exists avatar_url text;
 
+create table if not exists public.grandmaster_player_tags (
+  username text not null,
+  tag text not null,
+  granted_by uuid references auth.users(id),
+  granted_at timestamptz not null default now(),
+  primary key (username, tag)
+);
+alter table public.grandmaster_player_tags enable row level security;
+drop policy if exists "Public can read player tags" on public.grandmaster_player_tags;
+drop policy if exists "Player tags are publicly readable" on public.grandmaster_player_tags;
+create policy "Player tags are publicly readable"
+  on public.grandmaster_player_tags for select to anon, authenticated using (true);
+revoke all privileges on table public.grandmaster_player_tags from public, anon, authenticated;
+grant select on table public.grandmaster_player_tags to anon, authenticated;
+
 -- Keep the public avatar bucket limited to the one JPEG each account owns.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 1048576, array['image/jpeg','image/png','image/webp'])
