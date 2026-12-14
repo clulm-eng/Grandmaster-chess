@@ -41,6 +41,13 @@ begin
   if exists (select 1 from public.grandmaster_player_bans where user_id = v_target) then
     raise exception 'That player is not eligible to play.';
   end if;
+  if exists (
+    select 1 from public.chess_rooms r
+     where r.status in ('waiting','playing')
+       and (r.white_player=v_target::text or r.black_player=v_target::text)
+  ) then
+    raise exception 'That player is already in an active game.';
+  end if;
   if not exists (
     select 1 from public.grandmaster_public_profiles p
      where p.user_id = v_target
@@ -68,6 +75,14 @@ begin
      or v_room.black_player is not null
      or not public.is_grandmaster_room_identity(v_room.white_username) then
     raise exception 'Could not verify the duel room. Please try again.';
+  end if;
+  if exists (
+    select 1 from public.chess_rooms r
+     where r.room_code <> v_room.room_code
+       and r.status in ('waiting','playing')
+       and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)
+  ) then
+    raise exception 'Finish your current game before sending another duel invite.';
   end if;
 
   update public.grandmaster_duel_invites
@@ -126,6 +141,13 @@ begin
   if exists (select 1 from public.grandmaster_player_bans where user_id = auth.uid()) then
     raise exception 'This chess account is banned from online play.';
   end if;
+  if exists (
+    select 1 from public.chess_rooms r
+     where r.status in ('waiting','playing')
+       and (r.white_player=auth.uid()::text or r.black_player=auth.uid()::text)
+  ) then
+    raise exception 'Finish your current game before accepting a duel.';
+  end if;
 
   select * into v_invite
     from public.grandmaster_duel_invites
@@ -157,6 +179,11 @@ begin
     select 1 from public.grandmaster_public_profiles p
      where p.user_id = v_invite.sender_id
        and p.last_seen >= now() - interval '2 minutes'
+  ) or exists (
+    select 1 from public.chess_rooms r
+     where r.room_code <> v_invite.room_code
+       and r.status in ('waiting','playing')
+       and (r.white_player=v_invite.sender_id::text or r.black_player=v_invite.sender_id::text)
   ) then
     update public.grandmaster_duel_invites set status = 'cancelled', updated_at = now()
      where id = v_invite.id;
