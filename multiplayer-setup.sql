@@ -121,7 +121,7 @@ create policy "Players can update their own rooms"
   );
 
 -- No anonymous room access, broad INSERT/UPDATE, TRUNCATE, or client-owned seats.
-revoke all privileges on table public.chess_rooms from anon, authenticated;
+revoke all privileges on table public.chess_rooms from public, anon, authenticated;
 grant select on table public.chess_rooms to authenticated;
 grant insert (room_code, white_player, white_username, fen, san_history, fen_history, room_type, status)
   on table public.chess_rooms to authenticated;
@@ -131,15 +131,15 @@ grant update (fen, san_history, fen_history, status, updated_at)
 do $$
 begin
   if to_regclass('public.chess_queue') is not null then
-    execute 'revoke all privileges on table public.chess_queue from anon, authenticated';
+    execute 'revoke all privileges on table public.chess_queue from public, anon, authenticated';
     execute 'drop policy if exists "Prototype queue access" on public.chess_queue';
   end if;
   if to_regclass('public.grandmaster_player_tags') is not null then
-    execute 'revoke all privileges on table public.grandmaster_player_tags from anon, authenticated';
+    execute 'revoke all privileges on table public.grandmaster_player_tags from public, anon, authenticated';
     execute 'grant select on table public.grandmaster_player_tags to anon, authenticated';
   end if;
   if to_regclass('public.grandmaster_public_profiles') is not null then
-    execute 'revoke maintain on table public.grandmaster_public_profiles from anon, authenticated';
+    execute 'revoke maintain on table public.grandmaster_public_profiles from public, anon, authenticated';
   end if;
 end $$;
 
