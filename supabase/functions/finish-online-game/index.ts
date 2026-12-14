@@ -59,6 +59,10 @@ Deno.serve(async (req: Request) => {
   let chess: InstanceType<typeof Chess>;
   try {
     const initialFen = String(room.fen_history[0] || "");
+    const standardInitialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    if (initialFen !== standardInitialFen) {
+      return reply(409, { error: "Rated online games must start from the standard chess position. No Elo was changed." });
+    }
     chess = new Chess(initialFen);
     for (let index = 0; index < room.san_history.length; index++) {
       const san = room.san_history[index];
