@@ -7863,6 +7863,11 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       if (onlineRoomCode) { showStatus('Leave your current online game before accepting a duel.'); return; }
       const { data: roomCode, error } = await onlineClient.rpc('grandmaster_accept_duel_invite', { p_invite_id: inviteId });
       if (error) { showStatus('Could not accept duel: ' + error.message); return; }
+      if (!roomCode) {
+        showStatus('That duel expired because the player went offline or the room closed.');
+        if (typeof refreshGrandmasterDuelInvites === 'function') refreshGrandmasterDuelInvites();
+        return;
+      }
       const { data: room, error: roomError } = await onlineClient.from('chess_rooms').select('*').eq('room_code', roomCode).maybeSingle();
       if (roomError || !room) { showStatus('Duel accepted, but the game room could not be loaded. Refresh and rejoin.'); return; }
       await attachToRoom(room, 'b', 'Friend Duel');
@@ -8183,6 +8188,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <li><strong>Database and live-game hardening:</strong> prevents clients from changing player assignments or result flags, protects the public tag list from destructive permissions, removes unused public queue writes, and skips invalid legacy IDs during live-player checks.</li>
 <li><strong>Rated game integrity:</strong> requires the standard chess starting position and a complete matching move history before Elo can be awarded; banned players cannot receive Elo.</li>
 <li><strong>Server-side ban enforcement:</strong> blocks banned accounts from creating, joining, accepting, or starting online matches and prevents them from reopening rooms after moderation.</li>
+<li><strong>Friend duel reliability:</strong> verifies the room owner matches the signed-in account and automatically cancels invitations when the sender goes offline or the room closes.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
@@ -8201,7 +8207,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-14-deep-audit-fixes-42';
+  const version = '2026-12-14-deep-audit-fixes-43';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
