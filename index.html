@@ -7439,7 +7439,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     }
 
     async function getFreshOnlinePlayerIds(rooms) {
-      const playerIds = [...new Set((rooms || []).flatMap(room => [room.white_player, room.black_player]).filter(Boolean).map(String))];
+      // Historical guest rooms can contain local-only IDs rather than auth UUIDs.
+      // One malformed value makes PostgREST reject the entire UUID presence query.
+      const authUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const playerIds = [...new Set((rooms || [])
+        .flatMap(room => [room.white_player, room.black_player])
+        .filter(id => id && authUuid.test(String(id)))
+        .map(String))];
       if (!playerIds.length) return new Set();
       const { data, error } = await onlineClient.from('grandmaster_public_profiles')
         .select('user_id,last_seen').in('user_id', playerIds);
@@ -7743,7 +7749,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       const code=makeRoomCode();
       const {data:created,error}=await onlineClient.from('chess_rooms').insert({room_code:code,white_player:authUid,white_username:activeAccountUsername||myProfile.username||'Player',fen:engine.getFEN(),san_history:[],room_type:'bot',status:'waiting',fen_history:[engine.getFEN()]}).select().maybeSingle();
       if(error||!created) return showStatus('Could not publish bot game: '+(error&&error.message||'room creation failed.'));
-      const {data:started,error:startError}=await onlineClient.from('chess_rooms').update({status:'playing',black_username:'Grandmaster Bot',fen:engine.getFEN(),san_history:[],fen_history:[engine.getFEN()]}).eq('room_code',code).select().maybeSingle();
+      const {data:started,error:startError}=await onlineClient.rpc('grandmaster_start_bot_room',{p_room_code:code});
       if(startError||!started) {
         await onlineClient.from('chess_rooms').update({status:'finished'}).eq('room_code',code);
         return showStatus('Could not start live bot game: '+(startError&&startError.message||'unknown error'));
@@ -8174,6 +8180,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
 <li><strong>Quick Match team assignment:</strong> locks the board until a second, different player has claimed the opposite color; stale or incomplete room events cannot unlock moves.</li>
+<li><strong>Database and live-game hardening:</strong> prevents clients from changing player assignments or result flags, protects the public tag list from destructive permissions, removes unused public queue writes, and skips invalid legacy IDs during live-player checks.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
@@ -8192,7 +8199,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-14-online-team-lock-40';
+  const version = '2026-12-14-deep-audit-fixes-41';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
