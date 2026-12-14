@@ -13,7 +13,8 @@ The SQL files in this repository are the maintained setup scripts. Run them in S
 7. `online-elo-setup.sql`
 8. `friend-list-setup.sql`
 9. `friend-duel-setup.sql`
-10. `online-cosmetic-sync-setup.sql`\n11. `owner-tools-setup.sql`
+10. `online-cosmetic-sync-setup.sql`
+11. `owner-tools-setup.sql`
 
 The multiplayer script expects the secure account, Owner/Admin, moderation, and public-profile functions from the earlier steps. `owner-tools-setup.sql` installs the Owner tag and activity-log tools after the cosmetic profile columns exist. Do not use older SQL copied from previous chats: older versions granted public room writes and allowed client-submitted Elo.
 
