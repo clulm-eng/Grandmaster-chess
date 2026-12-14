@@ -16,7 +16,7 @@ The SQL files in this repository are the maintained setup scripts. Run them in S
 10. `online-cosmetic-sync-setup.sql`
 11. `owner-tools-setup.sql`
 
-The multiplayer script expects the secure account, Owner/Admin, moderation, and public-profile functions from the earlier steps. `owner-tools-setup.sql` installs the Owner tag and activity-log tools after the cosmetic profile columns exist. Do not use older SQL copied from previous chats: older versions granted public room writes and allowed client-submitted Elo.
+The multiplayer script expects the secure account, Owner/Admin, moderation, and public-profile functions from the earlier steps. `owner-tools-setup.sql` installs the Owner tag and activity-log tools after the cosmetic profile columns exist. It also enforces one active room per player and expires a waiting room after five minutes offline, or a playing room after five minutes only when every player is offline. Abandoned rooms are excluded from Elo. Do not use older SQL copied from previous chats: older versions granted public room writes and allowed client-submitted Elo.
 
 The current online result flow is the `finish-online-game` Supabase Edge Function in `supabase/functions/finish-online-game/index.ts`. It validates the complete legal move history before calling the service-role-only Elo function. The old client-callable Elo RPC is removed by the maintained Elo setup script.
 
