@@ -212,8 +212,9 @@ begin
 end;
 $$;
 revoke all on function public.set_chess_rooms_updated_at() from public, anon, authenticated;
+drop trigger if exists chess_rooms_touch_updated_at on public.chess_rooms;
 drop trigger if exists chess_rooms_set_updated_at on public.chess_rooms;
-create trigger chess_rooms_set_updated_at
+create trigger chess_rooms_touch_updated_at
 before update on public.chess_rooms
 for each row execute function public.set_chess_rooms_updated_at();
 
