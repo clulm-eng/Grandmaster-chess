@@ -4994,6 +4994,16 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
         if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) sq.classList.add('last-move');
         if (selectedSq && selectedSq.r === r && selectedSq.c === c) { sq.classList.add('selected'); sq.style.outline = '4px solid #ffd700'; sq.style.outlineOffset = '-4px'; sq.style.boxShadow = 'inset 0 0 0 999px rgba(255, 215, 0, .22), inset 0 0 22px rgba(255, 215, 0, .85)'; }
+        if (hintMove && hintMove.fromR === r && hintMove.fromC === c) {
+          sq.style.background = 'rgba(30, 144, 255, .62)';
+          sq.style.boxShadow = 'inset 0 0 0 5px rgba(30, 144, 255, .98), inset 0 0 24px rgba(30, 144, 255, .8)';
+          sq.setAttribute('aria-label', 'Best move starts here');
+        }
+        if (hintMove && hintMove.toR === r && hintMove.toC === c) {
+          sq.style.background = 'rgba(35, 190, 105, .68)';
+          sq.style.boxShadow = 'inset 0 0 0 5px rgba(35, 230, 130, 1), inset 0 0 28px rgba(35, 230, 130, .95)';
+          sq.setAttribute('aria-label', 'Best move destination');
+        }
         if (kingSq && kingSq.r === r && kingSq.c === c) sq.classList.add('in-check');
 
         if (vc === 0) {
@@ -5042,6 +5052,13 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           sq.appendChild(marker);
         }
 
+        if (hintMove && hintMove.toR === r && hintMove.toC === c) {
+          const arrow = document.createElement('span');
+          arrow.textContent = 'BEST';
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.style.cssText = 'position:absolute;right:3px;top:3px;z-index:12;padding:2px 4px;border-radius:5px;background:#087f46;color:#fff;font-size:clamp(8px,1.8vw,11px);font-weight:900;letter-spacing:.04em;pointer-events:none;text-shadow:0 1px 2px #000;';
+          sq.appendChild(arrow);
+        }
         sq.dataset.r = String(r); sq.dataset.c = String(c);
         boardEl.appendChild(sq);
       }
@@ -6630,12 +6647,33 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     } catch (e) { status.textContent = e.message || 'Could not remove Admin access.'; }
   });
   document.getElementById('gm-admin-best-move').addEventListener('click', async () => {
-    try { await verifyGrandmasterAdmin(); } catch (e) { adminAuthStatus.textContent = e.message; return; }
-    if (gameOver) return;
-    hintMove = findBestMove(engine, 3);
-    renderBoard();
-    try { await window.gmSupabase.rpc('admin_log_activity', { p_action: 'Highlighted best move', p_target: 'Live game', p_details: 'Admin used the best-move hint.' }); } catch (_) {}
-    adminBackdrop.classList.add('hidden');
+    try { await verifyGrandmasterAdmin(); }
+    catch (e) { adminAuthStatus.textContent = e.message || 'Admin verification failed.'; return; }
+    const status = document.getElementById('gm-admin-auth-status');
+    if (gameOver) {
+      if (status) status.textContent = 'There is no active position to analyze. Start or resume a game first.';
+      return;
+    }
+    try {
+      const legal = engine.getLegalMoves(engine.turn);
+      hintMove = legal.length ? findBestMove(engine, 4) : null;
+      if (!hintMove) {
+        if (status) status.textContent = 'No legal move is available in this position.';
+        renderAll();
+        return;
+      }
+      selectedSq = null;
+      renderAll();
+      if (status) status.textContent = 'Best move highlighted: ' +
+        engine.coordToAlgebraic(hintMove.fromR, hintMove.fromC) + ' → ' +
+        engine.coordToAlgebraic(hintMove.toR, hintMove.toC) + '. Blue = start; green = destination.';
+      try { await window.gmSupabase.rpc('admin_log_activity', { p_action: 'Highlighted best move', p_target: 'Live game', p_details: 'Admin displayed the best-move squares on the board.' }); } catch (_) {}
+      adminBackdrop.classList.add('hidden');
+    } catch (e) {
+      hintMove = null;
+      renderAll();
+      if (status) status.textContent = 'Could not calculate a best move: ' + (e.message || 'Unknown error.');
+    }
   });
   document.getElementById('gm-admin-freeze').addEventListener('click', async () => {
     try { await verifyGrandmasterAdmin(); } catch (e) { adminAuthStatus.textContent = e.message; return; }
@@ -7969,7 +8007,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 <li><strong>Owner Command Center:</strong> adds five sections for player management, moderation, ELO management, statistics, and the Admin activity log.</li>
 <li><strong>Live player and game data:</strong> Owner can refresh recent player profiles and inspect active online matches.</li>
 <li><strong>Admin activity tracking:</strong> approved Admin actions and Owner moderation, ELO, tag, and Admin-access changes are recorded for Owner review.</li>
-<li><strong>Expanded Admin menu:</strong> adds God Mode, Sandbox Moves, Double Turn, Royal Shield, and Instant Promotion alongside Freeze Opponent and Best Move.</li>
+<li><strong>Best Move highlight fix:</strong> Admin Best Move now visibly marks the source square blue and destination square green, with a BEST label and move coordinates.</li>
 <li><strong>Live modifier sync:</strong> supported game modifiers sync to both players in online matches and are recorded in the Owner activity log.</li>
 </ul>
     <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
@@ -7977,7 +8015,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-admin-game-modifiers-31';
+  const version = '2026-12-13-admin-best-move-highlight-fix-32';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
