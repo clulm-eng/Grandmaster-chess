@@ -157,7 +157,7 @@ begin
       || auth.uid()::text || '/avatar.jpg';
 
     if split_part(v_url, '?', 1) <> v_expected_url
-       or (position('?' in v_url) > 0 and v_url !~ '\\?v=[0-9]+$') then
+       or (position('?' in v_url) > 0 and v_url !~ '\?v=[0-9]+$') then
       raise exception 'Profile pictures must use your own uploaded chess avatar.';
     end if;
 
