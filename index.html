@@ -7248,6 +7248,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     let matchmakingBusy = false;
     let onlineEloSubmitStarted = false;
     let onlineBotRoom = false;
+    let onlineRoomReady = false;
     let lockedModeValue = null;
     let lastAppliedRoomUpdatedAt = 0;
     let roomSyncQueue = Promise.resolve();
@@ -7510,7 +7511,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       stopLiveGamesRefresh();
       if (spectatorPresenceTimer) clearInterval(spectatorPresenceTimer);
       spectatorPresenceTimer = null; if (roomChannel && onlineClient) { await onlineClient.removeChannel(roomChannel); roomChannel=null; }
-      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; lastAppliedRoomUpdatedAt=0; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
+      spectatorMode=false; window.gmSpectatorMode=false; onlineRoomCode=null; onlineSide=null; onlineRoomReady=false; lastAppliedRoomUpdatedAt=0; onlineBotRoom=false; window.gmBotLiveRoom=false; window.gmBoardOnlineActive=false; window.gmBoardOnlineSide=null;
       applyGrandmasterRoomMods(null); window.gmOnlinePlayerNames=null; window.gmOnlineOpponentAvatarUrl=''; flipped=false; roomDisplay.textContent='';
       leaveButton.textContent='Leave Online Game'; watchGamesButton.textContent='👁 Watch Live Games'; liveGamesList.style.display='none'; setOnlineControls(false);
       boardEl.style.pointerEvents='';
@@ -7582,6 +7583,17 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
     async function updateFromRoom(row) {
       if (!row) return;
+      // A PvP room is playable only after two different authenticated players
+      // have claimed opposite colors. Never treat a half-filled room as live.
+      if (!spectatorMode && onlineRoomCode && !onlineBotRoom) {
+        onlineRoomReady = row.status === 'playing' &&
+          !!row.white_player && !!row.black_player &&
+          String(row.white_player) !== String(row.black_player);
+        if (row.status === 'playing' && !onlineRoomReady) {
+          showStatus('Waiting for a different opponent to join. Moves are locked until both colors are assigned.');
+        }
+        if (row.status === 'waiting') onlineRoomReady = false;
+      }
       const incomingUpdatedAt = row.updated_at ? Date.parse(row.updated_at) : 0;
       if (incomingUpdatedAt && incomingUpdatedAt < lastAppliedRoomUpdatedAt) return;
       if (incomingUpdatedAt) lastAppliedRoomUpdatedAt = incomingUpdatedAt;
@@ -7760,10 +7772,18 @@ function mergeAccountsMaps(baseMap, incomingMap) {
         showStatus('Could not verify your color in this room. Please leave and reconnect.');
         return;
       }
-      if (room && room.status === 'playing' && whitePlayerId && blackPlayerId && whitePlayerId === blackPlayerId) {
-        showStatus('Matchmaking returned the same player for both colors. Please search again.');
+      if (room && room.room_type !== 'bot' && room.status === 'playing' &&
+          (!whitePlayerId || !blackPlayerId || whitePlayerId === blackPlayerId)) {
+        showStatus('This match has invalid player assignments. Leave and search again.');
         return;
       }
+      if (room && room.room_type !== 'bot' && room.status === 'waiting' &&
+          (!whitePlayerId || (authenticatedPlayerId && whitePlayerId !== authenticatedPlayerId))) {
+        showStatus('Could not verify the waiting room owner. Please create a new match.');
+        return;
+      }
+      onlineRoomReady = !!(room && room.room_type === 'bot') ||
+        !!(room && room.status === 'playing' && whitePlayerId && blackPlayerId && whitePlayerId !== blackPlayerId);
       lastAppliedRoomUpdatedAt = 0;
       onlineRoomCode = room.room_code;
       onlineSide = assignedSide;
@@ -7944,6 +7964,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       }
       onlineRoomCode = null;
       onlineSide = null;
+      onlineRoomReady = false;
       lastAppliedRoomUpdatedAt = 0;
       onlineBotRoom = false;
       lockedModeValue = null;
@@ -7996,6 +8017,10 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     executeMove = function(move) {
       const movingPiece = engine.board[move.fromR] && engine.board[move.fromR][move.fromC];
       const ownerFreeMove = ownerUnlocked && mods.freeMove && movingPiece && movingPiece.color === onlineSide;
+      if (onlineRoomCode && !onlineBotRoom && !receivingRemoteMove && !onlineRoomReady) {
+        showStatus('Waiting for an opponent. Moves unlock when both players have different colors.');
+        return;
+      }
       if (onlineRoomCode && !onlineBotRoom && !receivingRemoteMove && engine.turn !== onlineSide && !ownerFreeMove) {
         showStatus('Wait for your opponent to move.');
         return;
