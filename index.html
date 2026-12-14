@@ -8011,6 +8011,9 @@ function mergeAccountsMaps(baseMap, incomingMap) {
           'sb_publishable_PQNGvgltk4rci406-x1H0A_QbdkFyv7'
         );
         showStatus('Connected. Choose Quick Match or create/join a private room.');
+        // If a signed-in player opens the site directly into bot mode, publish
+        // that initial match too; do not require them to press New Game first.
+        if (isAIEnabled()) setTimeout(() => startBotLiveRoom(), 600);
       }
     }, 300);
 
