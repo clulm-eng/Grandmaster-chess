@@ -12,6 +12,19 @@ create table if not exists public.grandmaster_player_accounts (
   updated_at timestamptz not null default now()
 );
 
+-- Bind existing secure usernames to the real Auth UID, not a client-chosen label.
+delete from public.grandmaster_usernames u
+ using public.grandmaster_player_accounts a
+ where u.player_uid = 'auth:' || a.user_id::text
+   and u.username_key <> a.username_key;
+insert into public.grandmaster_usernames(username_key, username, player_uid, updated_at)
+select a.username_key, a.username, 'auth:' || a.user_id::text, now()
+  from public.grandmaster_player_accounts a
+on conflict (username_key) do update
+  set username = excluded.username,
+      player_uid = excluded.player_uid,
+      updated_at = now();
+
 alter table public.grandmaster_player_accounts enable row level security;
 revoke all on public.grandmaster_player_accounts from public, anon, authenticated;
 
@@ -78,7 +91,7 @@ begin
         player_uid = excluded.player_uid,
         updated_at = now()
     where public.grandmaster_usernames.player_uid = excluded.player_uid
-       or public.grandmaster_usernames.player_uid like 'account:%'
+       or public.grandmaster_usernames.player_uid = 'account:' || v_key
        or public.grandmaster_usernames.player_uid = 'auth:' || auth.uid()::text;
 
   if not found then
