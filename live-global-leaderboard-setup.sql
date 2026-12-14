@@ -29,7 +29,7 @@ create policy "Public chess profiles are readable"
   to anon, authenticated using (true);
 
 -- Revoke table-level privileges including MAINTAIN; only public SELECT is needed.
-revoke all privileges on table public.grandmaster_public_profiles from anon, authenticated;
+revoke all privileges on table public.grandmaster_public_profiles from public, anon, authenticated;
 grant select on table public.grandmaster_public_profiles to anon, authenticated;
 
 create or replace function public.save_grandmaster_public_profile(
