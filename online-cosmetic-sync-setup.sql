@@ -15,6 +15,7 @@ create table if not exists public.grandmaster_player_tags (
 );
 alter table public.grandmaster_player_tags enable row level security;
 drop policy if exists "Public can read player tags" on public.grandmaster_player_tags;
+drop policy if exists "Tags are publicly readable" on public.grandmaster_player_tags;
 drop policy if exists "Player tags are publicly readable" on public.grandmaster_player_tags;
 create policy "Player tags are publicly readable"
   on public.grandmaster_player_tags for select to anon, authenticated using (true);
