@@ -8181,6 +8181,8 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
 <li><strong>Quick Match team assignment:</strong> locks the board until a second, different player has claimed the opposite color; stale or incomplete room events cannot unlock moves.</li>
 <li><strong>Database and live-game hardening:</strong> prevents clients from changing player assignments or result flags, protects the public tag list from destructive permissions, removes unused public queue writes, and skips invalid legacy IDs during live-player checks.</li>
+<li><strong>Rated game integrity:</strong> requires the standard chess starting position and a complete matching move history before Elo can be awarded; banned players cannot receive Elo.</li>
+<li><strong>Server-side ban enforcement:</strong> blocks banned accounts from creating, joining, accepting, or starting online matches and prevents them from reopening rooms after moderation.</li>
 <li><strong>Leaderboard identity tags:</strong> shows the highest-priority tag your account owns (such as Founder/Owner) instead of incorrectly letting an equipped VIP cosmetic tag hide it.</li>
 <li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
@@ -8199,7 +8201,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-14-deep-audit-fixes-41';
+  const version = '2026-12-14-deep-audit-fixes-42';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
