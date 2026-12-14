@@ -14,7 +14,7 @@ drop policy if exists "Public can read player tags" on public.grandmaster_player
 drop policy if exists "Player tags are publicly readable" on public.grandmaster_player_tags;
 create policy "Player tags are publicly readable"
   on public.grandmaster_player_tags for select to anon, authenticated using (true);
-revoke all privileges on table public.grandmaster_player_tags from anon, authenticated;
+revoke all privileges on table public.grandmaster_player_tags from public, anon, authenticated;
 grant select on table public.grandmaster_player_tags to anon, authenticated;
 
 create or replace function public.grant_player_tag(p_username text, p_tag text)
