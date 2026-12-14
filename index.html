@@ -7095,7 +7095,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   });
 
   newGameBtn.addEventListener('click', () => { if (window.gmSpectatorMode) return; initGame(); if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0); });
-  modeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; updateBotEloControl(); initGame(); if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0); else if (window.gmBotLiveRoom) leaveOnlineGame(); });
+  modeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; updateBotEloControl(); initGame(); if (isAIEnabled() && window.gmStartBotLiveRoom) setTimeout(window.gmStartBotLiveRoom, 0); else if (window.gmBotLiveRoom && window.gmStopBotLiveRoom) window.gmStopBotLiveRoom(); });
   timeSelect.addEventListener('change', () => { if (window.gmSpectatorMode) return; initGame(); });
   flipBtn.addEventListener('click', () => { if (window.gmSpectatorMode) return; flipped = !flipped; renderAll(); });
 
@@ -7879,6 +7879,7 @@ function mergeAccountsMaps(baseMap, incomingMap) {
       showStatus('You left the online game. Start a new match whenever you are ready.');
     }
 
+    window.gmStopBotLiveRoom = leaveOnlineGame;
     window.gmOnlineSide = () => onlineSide;
     window.gmSyncOnlineMods = async function() {
       if (!onlineRoomCode || !onlineClient || !onlineSide) return false;
