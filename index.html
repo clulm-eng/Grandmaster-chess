@@ -8147,7 +8147,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
-<li><strong>Verified online Elo:</strong> the server replays every legal move and checks every saved position plus the final checkmate/draw before recording ratings. Direct client calls to the old Elo endpoint are blocked. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
+<li><strong>Online result checks:</strong> the server replays the submitted legal move history, verifies each saved position and checks the final checkmate/draw before recording Elo. Direct client calls to the old Elo endpoint are blocked. Move syncing is still client-submitted, so this is not yet full server-authoritative anti-cheat. Resignations and timeouts remain unrated until server-authoritative clocks and finish reasons are added.</li>
 <li><strong>Online move reliability:</strong> restores opponent last-move highlights, preserves full FEN history for game review and reconnects, prevents out-of-order updates, and drains pending sync before a game closes.</li>
 <li><strong>Online game safeguards:</strong> prevents New Game, mode changes, and Undo from desynchronizing an active player-vs-player match.</li>
 <li><strong>Private room protection:</strong> limits room reads to participants and the Owner, routes private joins through the secure join RPC, and blocks users from claiming other players' rooms.</li>
@@ -8164,7 +8164,7 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-server-verified-online-results-37';
+  const version = '2026-12-13-online-result-validation-38';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
