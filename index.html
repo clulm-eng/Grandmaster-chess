@@ -2044,12 +2044,6 @@ if ("serviceWorker" in navigator) {
           <div style="display:flex;gap:8px;margin-top:9px;"><button type="button" id="gm-owner-refresh-players" style="flex:1;">Refresh Players</button><span id="gm-owner-player-count" style="font-size:11px;color:var(--text-muted);align-self:center;">Loading…</span></div>
           <div id="gm-owner-player-list" style="display:grid;gap:6px;margin-top:8px;font-size:12px;">Sign in as Owner to load players.</div>
         </details>
-        <details open class="tag-giver-box" style="border-color:#fbbf24;">
-          <summary style="font-weight:800;color:#fbbf24;cursor:pointer;">♟ 2. Game Controls</summary>
-          <div style="font-size:11px;color:var(--text-muted);margin:7px 0;">Inspect active online games or end a game. Ending a game is recorded in the Owner activity log.</div>
-          <button type="button" id="gm-owner-refresh-games" style="width:100%;">Refresh Active Games</button>
-          <div id="gm-owner-game-list" style="display:grid;gap:6px;margin-top:8px;font-size:12px;">Loading active games…</div>
-        </details>
         <details class="tag-giver-box" style="border-color:#ef4444;">
           <summary style="font-weight:800;color:#fca5a5;cursor:pointer;">🛡 3. Moderation</summary>
           <div style="font-size:11px;color:var(--text-muted);margin:8px 0;">Owner-only kick, ban, and unban controls. Actions are checked by Supabase and recorded.</div>
@@ -2064,11 +2058,6 @@ if ("serviceWorker" in navigator) {
           <summary style="font-weight:800;color:#8ce02c;cursor:pointer;">📊 5. Statistics</summary>
           <button type="button" id="gm-owner-refresh-stats" style="width:100%;margin-top:8px;">Refresh Statistics</button>
           <div id="gm-owner-statistics" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;"></div>
-        </details>
-        <details class="tag-giver-box" style="border-color:#26c2a3;">
-          <summary style="font-weight:800;color:#6ee7b7;cursor:pointer;">📡 6. Live Monitoring</summary>
-          <div style="font-size:11px;color:var(--text-muted);margin:7px 0;">Active matches refresh automatically while the Owner panel is open.</div>
-          <div id="gm-owner-live-monitor" style="display:grid;gap:6px;font-size:12px;">Waiting for live game data…</div>
         </details>
         <details class="tag-giver-box" style="border-color:#a78bfa;">
           <summary style="font-weight:800;color:#c4b5fd;cursor:pointer;">📜 7. Admin Activity Log</summary>
@@ -6277,7 +6266,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
 
   // Owner command center: all reads and mutations run only after the server
   // verifies the signed-in account against grandmaster_owners.
-  let ownerDashboardRefreshTimer = null;
   function ownerDashboardNode(tag, text, style) {
     const node = document.createElement(tag);
     node.textContent = text == null ? '' : String(text);
@@ -6331,41 +6319,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
     });
     return rows;
   }
-  async function refreshOwnerGames() {
-    if (!gmOwnerVerified) await verifyGrandmasterOwner();
-      const client = window.gmSupabase;
-    const { data, error } = await client.from('chess_rooms')
-      .select('room_code,white_username,black_username,status,updated_at,room_type')
-      .in('status', ['waiting','playing']).order('updated_at', { ascending: false }).limit(50);
-    if (error) throw error;
-    const rows = Array.isArray(data) ? data : [];
-    const renderGame = (row, game, allowEnd) => {
-      const label = ownerDashboardNode('div',
-        (game.white_username || 'White waiting') + ' vs ' + (game.black_username || 'Black waiting'),
-        'font-weight:800;color:#fff;overflow-wrap:anywhere;');
-      const meta = ownerDashboardNode('div',
-        'Room ' + game.room_code + ' · ' + String(game.status || '').toUpperCase() + ' · ' + ownerFormatTime(game.updated_at),
-        'font-size:10px;color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere;');
-      row.append(label, meta);
-      if (allowEnd) {
-        const btn = ownerDashboardNode('button', 'End Game', 'margin-top:6px;width:100%;border-color:#ef4444;color:#fca5a5;');
-        btn.type = 'button';
-        btn.addEventListener('click', async () => {
-          btn.disabled = true;
-          try {
-            const verified = await verifyGrandmasterOwner();
-            const { error: endError } = await verified.rpc('owner_end_chess_room', { p_room_code: game.room_code });
-            if (endError) throw endError;
-            await refreshOwnerDashboard();
-          } catch (e) { btn.textContent = e.message || 'Could not end game'; btn.disabled = false; }
-        });
-        row.appendChild(btn);
-      }
-    };
-    ownerRenderRows(document.getElementById('gm-owner-game-list'), rows, 'There are no active online games.', (row, game) => renderGame(row, game, true));
-    ownerRenderRows(document.getElementById('gm-owner-live-monitor'), rows, 'No active matches right now.', (row, game) => renderGame(row, game, false));
-    return rows;
-  }
   async function refreshOwnerStatistics() {
     if (!gmOwnerVerified) await verifyGrandmasterOwner();
       const client = window.gmSupabase;
@@ -6411,23 +6364,18 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   async function refreshOwnerDashboard() {
     if (!gmOwnerVerified) return;
     const jobs = [
-      ['players', refreshOwnerPlayers], ['games', refreshOwnerGames],
+      ['players', refreshOwnerPlayers],
       ['stats', refreshOwnerStatistics], ['log', refreshOwnerActivityLog]
     ];
     await Promise.all(jobs.map(async ([name, fn]) => {
       try { await fn(); }
       catch (e) {
-        const targetId = name === 'players' ? 'gm-owner-player-list' : name === 'games' ? 'gm-owner-game-list' : name === 'stats' ? 'gm-owner-statistics' : 'gm-owner-activity-log';
+        const targetId = name === 'players' ? 'gm-owner-player-list' : name === 'stats' ? 'gm-owner-statistics' : 'gm-owner-activity-log';
         const target = document.getElementById(targetId);
         if (target) target.textContent = 'Could not load: ' + (e.message || 'Request failed.');
       }
     }));
-    if (!ownerDashboardRefreshTimer) ownerDashboardRefreshTimer = setInterval(() => {
-      if (gmOwnerVerified && ownerBackdrop && !ownerBackdrop.classList.contains('hidden')) {
-        refreshOwnerGames().catch(e => console.warn('Owner live monitor refresh failed:', e));
-        refreshOwnerActivityLog().catch(e => console.warn('Owner activity log refresh failed:', e));
-      }
-    }, 10000);
+
   }
   function ownerScrollToControl(inputId) {
     const input = document.getElementById(inputId);
@@ -6441,10 +6389,6 @@ function mergeAccountsMaps(baseMap, incomingMap) {
   const ownerRefreshPlayersBtn = document.getElementById('gm-owner-refresh-players');
   if (ownerRefreshPlayersBtn) ownerRefreshPlayersBtn.addEventListener('click', () => refreshOwnerPlayers().catch(e => {
     document.getElementById('gm-owner-player-list').textContent = e.message || 'Could not load players.';
-  }));
-  const ownerRefreshGamesBtn = document.getElementById('gm-owner-refresh-games');
-  if (ownerRefreshGamesBtn) ownerRefreshGamesBtn.addEventListener('click', () => refreshOwnerGames().catch(e => {
-    document.getElementById('gm-owner-game-list').textContent = e.message || 'Could not load games.';
   }));
   const ownerRefreshStatsBtn = document.getElementById('gm-owner-refresh-stats');
   if (ownerRefreshStatsBtn) ownerRefreshStatsBtn.addEventListener('click', () => refreshOwnerStatistics().catch(e => {
@@ -7967,18 +7911,17 @@ console.log("Grandmaster Chess multiplayer connection loaded!");
     </div>
     <p style="font-size:13px;color:#c9c7c2;margin-bottom:12px;">Here's what's new in the latest update:</p>
     <ul style="padding-left:20px;display:grid;gap:9px;font-size:14px;line-height:1.45;">
-<li><strong>Owner Command Center:</strong> adds seven sections for player management, game controls, moderation, ELO management, statistics, live monitoring, and the Admin activity log.</li>
+<li><strong>Owner Command Center:</strong> adds five sections for player management, moderation, ELO management, statistics, and the Admin activity log.</li>
 <li><strong>Live player and game data:</strong> Owner can refresh recent player profiles and inspect active online matches.</li>
-<li><strong>Owner game controls:</strong> Owner can securely end an active game; the action is recorded in the activity log.</li>
 <li><strong>Admin activity tracking:</strong> approved Admin actions and Owner moderation, ELO, tag, and Admin-access changes are recorded for Owner review.</li>
-<li><strong>Automatic live refresh:</strong> active matches and activity records refresh while the Owner panel is open.</li>
+<li><strong>Activity log:</strong> Admin activity and Owner management changes are recorded for Owner review.</li>
 </ul>
     <button id="gm-update-close" type="button" style="position:sticky;bottom:0;z-index:2;margin-top:18px;width:100%;padding:13px;border:0;border-radius:9px;background:#629924;color:white;font-weight:800;cursor:pointer;box-shadow:0 0 0 8px #262421;">Close</button>
   </div>
 </div>
 <script>
 (function setupGrandmasterUpdateNotice() {
-  const version = '2026-12-13-owner-command-center-29';
+  const version = '2026-12-13-owner-menu-simplified-30';
   const key = 'gm_seen_update_notice';
   const notice = document.getElementById('gm-update-notice');
   const close = document.getElementById('gm-update-close');
